@@ -55,6 +55,11 @@ type WriteFamily[T any] struct {
 	// that this family's create does not take either (D7): they stay
 	// secret, so no schema names them and a create that sets one is refused.
 	SecretOnCreate []string
+	// UpdateCheck, when set, returns the check an update's patch needs on
+	// the stored object, or nil when it needs none. The check reads the
+	// object after the lock is taken; an error refuses the update with code
+	// update_refused and its text, and nothing is sent.
+	UpdateCheck func(patch []byte) func(stored []byte) error
 }
 
 // Rules returns the field rules of T with SecretOnCreate applied.
@@ -354,6 +359,17 @@ func WriteUpdate[T any](p *WritePipeline, f WriteFamily[T]) func(*ak.AlkiraClien
 			}
 			defer done()
 
+			if w.f.UpdateCheck != nil && patch != nil {
+				if check := w.f.UpdateCheck(patch); check != nil {
+					_, stored, err := core.Get(ctx, id)
+					if err != nil {
+						return w.errorResult("update", id, w.nameOf(patch), err, redaction{}), nil
+					}
+					if err := check(stored); err != nil {
+						return refuse("update_refused", err.Error()), nil
+					}
+				}
+			}
 			updated, wr, err := core.Update(ctx, id, patch, edits)
 			var oe *ak.OutcomeError
 			if errors.As(err, &oe) {
