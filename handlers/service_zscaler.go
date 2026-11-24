@@ -27,7 +27,7 @@ func ServiceZscalerGetAll(client *ak.AlkiraClient) func(ctx context.Context, req
 		}
 
 		// Return response
-		return mcp.NewToolResultText(services), nil
+		return mcp.NewToolResultText(MaskRead(services, PreSharedKeys...)), nil
 	}
 }
 
@@ -52,7 +52,7 @@ func ServiceZscalerGetById(client *ak.AlkiraClient) func(ctx context.Context, re
 		}
 
 		// Return response
-		return mcp.NewToolResultText(data), nil
+		return mcp.NewToolResultText(MaskRead(data, PreSharedKeys...)), nil
 	}
 }
 
@@ -77,7 +77,7 @@ func ServiceZscalerGetByName(client *ak.AlkiraClient) func(ctx context.Context, 
 		}
 
 		// Return response
-		return mcp.NewToolResultText(data), nil
+		return mcp.NewToolResultText(MaskRead(data, PreSharedKeys...)), nil
 	}
 }
 
