@@ -6,6 +6,10 @@ import "strings"
 // writes credentials.
 const credentialRef = "Id of a credential stored in the Alkira portal. No tool lists or creates credentials: create the credential in the portal and paste its id here."
 
+// ipReservationRef describes every IP reservation id field: no tool reads or
+// writes IP reservations.
+const ipReservationRef = "Id (a UUID) of an IP reservation in the Alkira portal. No tool lists or creates IP reservations: create the reservation in the portal and paste its id here."
+
 // refText returns where the value of a reference field comes from, by field
 // name and JSON type ("string", "integer", or "array<item type>"); "" for a
 // field that is not a reference.
@@ -31,6 +35,8 @@ func refText(name, typ string) string {
 		return "Prefix list ids; list_prefix_get_by_name finds one by name and list_prefix_create makes one."
 	case strings.HasSuffix(strings.ToLower(name), "credentialid") && typ == "string":
 		return credentialRef
+	case strings.HasSuffix(strings.ToLower(name), "ipreservationid") && typ == "string":
+		return ipReservationRef
 	}
 	return ""
 }
