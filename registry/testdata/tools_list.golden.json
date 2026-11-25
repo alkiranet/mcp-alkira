@@ -1191,7 +1191,7 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
-    "description": "Get details of one IPSec connector by its ID.",
+    "description": "Get details of one IPSec connector by its ID. Pre-shared keys and the BGP key are masked.",
     "inputSchema": {
       "properties": {
         "connectorId": {
@@ -1213,7 +1213,7 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
-    "description": "Get details of one IPSec connector by its name.",
+    "description": "Get details of one IPSec connector by its name. Pre-shared keys and the BGP key are masked.",
     "inputSchema": {
       "properties": {
         "connectorName": {
