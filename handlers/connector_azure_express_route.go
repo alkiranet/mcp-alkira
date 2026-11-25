@@ -27,7 +27,7 @@ func ConnectorAzureExpressRouteGetAll(client *ak.AlkiraClient) func(ctx context.
 		}
 
 		// Return response
-		return mcp.NewToolResultText(connectors), nil
+		return mcp.NewToolResultText(MaskRead(connectors, "preSharedKey")), nil
 	}
 }
 
@@ -52,7 +52,7 @@ func ConnectorAzureExpressRouteGetById(client *ak.AlkiraClient) func(ctx context
 		}
 
 		// Return response
-		return mcp.NewToolResultText(data), nil
+		return mcp.NewToolResultText(MaskRead(data, "preSharedKey")), nil
 	}
 }
 
@@ -77,7 +77,7 @@ func ConnectorAzureExpressRouteGetByName(client *ak.AlkiraClient) func(ctx conte
 		}
 
 		// Return response
-		return mcp.NewToolResultText(data), nil
+		return mcp.NewToolResultText(MaskRead(data, "preSharedKey")), nil
 	}
 }
 
