@@ -834,7 +834,7 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
-    "description": "Get all Google Cloud Interconnect connectors",
+    "description": "Get all Google Cloud Interconnect connectors. BGP keys are masked.",
     "inputSchema": {
       "properties": {
         "limit": {
@@ -859,7 +859,7 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
-    "description": "Get details of one Google Cloud Interconnect connector by its ID.",
+    "description": "Get details of one Google Cloud Interconnect connector by its ID. BGP keys are masked.",
     "inputSchema": {
       "properties": {
         "connectorId": {
@@ -881,7 +881,7 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
-    "description": "Get details of one Google Cloud Interconnect connector by its name.",
+    "description": "Get details of one Google Cloud Interconnect connector by its name. BGP keys are masked.",
     "inputSchema": {
       "properties": {
         "connectorName": {

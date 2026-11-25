@@ -27,7 +27,7 @@ func ConnectorGcpInterconnectGetAll(client *ak.AlkiraClient) func(ctx context.Co
 		}
 
 		// Return response
-		return mcp.NewToolResultText(connectors), nil
+		return mcp.NewToolResultText(MaskRead(connectors, BGPAuthKeys...)), nil
 	}
 }
 
@@ -52,7 +52,7 @@ func ConnectorGcpInterconnectGetById(client *ak.AlkiraClient) func(ctx context.C
 		}
 
 		// Return response
-		return mcp.NewToolResultText(data), nil
+		return mcp.NewToolResultText(MaskRead(data, BGPAuthKeys...)), nil
 	}
 }
 
@@ -77,7 +77,7 @@ func ConnectorGcpInterconnectGetByName(client *ak.AlkiraClient) func(ctx context
 		}
 
 		// Return response
-		return mcp.NewToolResultText(data), nil
+		return mcp.NewToolResultText(MaskRead(data, BGPAuthKeys...)), nil
 	}
 }
 
