@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"slices"
 
 	ak "github.com/alkiranet/client-go/tenant"
 	"github.com/mark3labs/mcp-go/mcp"
@@ -27,7 +28,7 @@ func ConnectorIPSecAdvGetAll(client *ak.AlkiraClient) func(ctx context.Context, 
 		}
 
 		// Return response
-		return mcp.NewToolResultText(connectors), nil
+		return mcp.NewToolResultText(MaskRead(connectors, slices.Concat(PreSharedKeys, BGPAuthKeys)...)), nil
 	}
 }
 
@@ -52,7 +53,7 @@ func ConnectorIPSecAdvGetById(client *ak.AlkiraClient) func(ctx context.Context,
 		}
 
 		// Return response
-		return mcp.NewToolResultText(data), nil
+		return mcp.NewToolResultText(MaskRead(data, slices.Concat(PreSharedKeys, BGPAuthKeys)...)), nil
 	}
 }
 
@@ -77,7 +78,7 @@ func ConnectorIPSecAdvGetByName(client *ak.AlkiraClient) func(ctx context.Contex
 		}
 
 		// Return response
-		return mcp.NewToolResultText(data), nil
+		return mcp.NewToolResultText(MaskRead(data, slices.Concat(PreSharedKeys, BGPAuthKeys)...)), nil
 	}
 }
 
