@@ -27,7 +27,7 @@ func ConnectorAwsDirectConnectGetAll(client *ak.AlkiraClient) func(ctx context.C
 		}
 
 		// Return response
-		return mcp.NewToolResultText(connectors), nil
+		return mcp.NewToolResultText(MaskRead(connectors, BGPAuthKeys...)), nil
 	}
 }
 
@@ -52,7 +52,7 @@ func ConnectorAwsDirectConnectGetById(client *ak.AlkiraClient) func(ctx context.
 		}
 
 		// Return response
-		return mcp.NewToolResultText(data), nil
+		return mcp.NewToolResultText(MaskRead(data, BGPAuthKeys...)), nil
 	}
 }
 
@@ -77,7 +77,7 @@ func ConnectorAwsDirectConnectGetByName(client *ak.AlkiraClient) func(ctx contex
 		}
 
 		// Return response
-		return mcp.NewToolResultText(data), nil
+		return mcp.NewToolResultText(MaskRead(data, BGPAuthKeys...)), nil
 	}
 }
 
