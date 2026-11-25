@@ -6,7 +6,7 @@ import (
 
 func ConnectorVersaSdwanGetAll() mcp.Tool {
 	return mcp.NewTool("connector_versa_sdwan_get_all",
-		mcp.WithDescription("Get all Versa SD-WAN connectors"),
+		mcp.WithDescription("Get all Versa SD-WAN connectors. Shared keys are masked."),
 		mcp.WithString("offset",
 			mcp.Description("Pagination offset"),
 			mcp.DefaultString("0"),
@@ -22,7 +22,7 @@ func ConnectorVersaSdwanGetAll() mcp.Tool {
 
 func ConnectorVersaSdwanGetById() mcp.Tool {
 	return mcp.NewTool("connector_versa_sdwan_get_by_id",
-		mcp.WithDescription("Get details of one Versa SD-WAN connector by its ID."),
+		mcp.WithDescription("Get details of one Versa SD-WAN connector by its ID. Shared keys are masked."),
 		mcp.WithString("connectorId",
 			mcp.Required(),
 			mcp.Description("Connector ID."),
@@ -34,7 +34,7 @@ func ConnectorVersaSdwanGetById() mcp.Tool {
 
 func ConnectorVersaSdwanGetByName() mcp.Tool {
 	return mcp.NewTool("connector_versa_sdwan_get_by_name",
-		mcp.WithDescription("Get details of one Versa SD-WAN connector by its name."),
+		mcp.WithDescription("Get details of one Versa SD-WAN connector by its name. Shared keys are masked."),
 		mcp.WithString("connectorName",
 			mcp.Required(),
 			mcp.Description("Connector Name."),
