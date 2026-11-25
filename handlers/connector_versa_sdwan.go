@@ -27,7 +27,7 @@ func ConnectorVersaSdwanGetAll(client *ak.AlkiraClient) func(ctx context.Context
 		}
 
 		// Return response
-		return mcp.NewToolResultText(connectors), nil
+		return mcp.NewToolResultText(MaskRead(connectors, PreSharedKeys...)), nil
 	}
 }
 
@@ -52,7 +52,7 @@ func ConnectorVersaSdwanGetById(client *ak.AlkiraClient) func(ctx context.Contex
 		}
 
 		// Return response
-		return mcp.NewToolResultText(data), nil
+		return mcp.NewToolResultText(MaskRead(data, PreSharedKeys...)), nil
 	}
 }
 
@@ -77,7 +77,7 @@ func ConnectorVersaSdwanGetByName(client *ak.AlkiraClient) func(ctx context.Cont
 		}
 
 		// Return response
-		return mcp.NewToolResultText(data), nil
+		return mcp.NewToolResultText(MaskRead(data, PreSharedKeys...)), nil
 	}
 }
 
