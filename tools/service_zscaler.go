@@ -6,7 +6,7 @@ import (
 
 func ServiceZscalerGetAll() mcp.Tool {
 	return mcp.NewTool("service_zscaler_get_all",
-		mcp.WithDescription("Get all Zscaler security services"),
+		mcp.WithDescription("Get all Zscaler security services. Pre-shared keys are masked."),
 		mcp.WithString("offset",
 			mcp.Description("Pagination offset"),
 			mcp.DefaultString("0"),
@@ -23,7 +23,7 @@ func ServiceZscalerGetAll() mcp.Tool {
 func ServiceZscalerGetById() mcp.Tool {
 	return mcp.NewTool("service_zscaler_get_by_id",
 		mcp.WithDescription("Get details of one Zscaler security service " +
-			"by its ID."),
+			"by its ID. Pre-shared keys are masked."),
 		mcp.WithString("serviceId",
 			mcp.Required(),
 			mcp.Description("Service ID."),
@@ -36,7 +36,7 @@ func ServiceZscalerGetById() mcp.Tool {
 func ServiceZscalerGetByName() mcp.Tool {
 	return mcp.NewTool("service_zscaler_get_by_name",
 		mcp.WithDescription("Get details of one Zscaler security service " +
-			"by its name."),
+			"by its name. Pre-shared keys are masked."),
 		mcp.WithString("serviceName",
 			mcp.Required(),
 			mcp.Description("Service Name."),
