@@ -1440,7 +1440,7 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
-    "description": "Get all Versa SD-WAN connectors",
+    "description": "Get all Versa SD-WAN connectors. Shared keys are masked.",
     "inputSchema": {
       "properties": {
         "limit": {
@@ -1465,7 +1465,7 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
-    "description": "Get details of one Versa SD-WAN connector by its ID.",
+    "description": "Get details of one Versa SD-WAN connector by its ID. Shared keys are masked.",
     "inputSchema": {
       "properties": {
         "connectorId": {
@@ -1487,7 +1487,7 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
-    "description": "Get details of one Versa SD-WAN connector by its name.",
+    "description": "Get details of one Versa SD-WAN connector by its name. Shared keys are masked.",
     "inputSchema": {
       "properties": {
         "connectorName": {
