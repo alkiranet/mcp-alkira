@@ -97,3 +97,41 @@ func TestExpiredField(t *testing.T) {
 		t.Error("field left out before its expiry")
 	}
 }
+
+type asnHolder struct {
+	ASN   any `json:"asn" ak:"required,numstr,range=64800..65000|4200000000..4294967294,src=x:1"`
+	Local any `json:"local,omitempty" ak:"numstr,range=1..4294967294,src=x:2"`
+}
+
+// A numstr field takes a whole number or a string of one, within its ranges,
+// and its schema offers both forms.
+func TestValidate_NumString(t *testing.T) {
+	rules, err := ak.FieldRules[asnHolder]()
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := At(time.Now())
+	for _, ok := range []string{`{"asn":64900}`, `{"asn":"4200000000"}`, `{"asn":"64900","local":""}`, `{"asn":64900,"local":"65001"}`} {
+		if err := g.Validate(rules, json.RawMessage(ok), Create); err != nil {
+			t.Errorf("%s: %v", ok, err)
+		}
+	}
+	for raw, want := range map[string]string{
+		`{"asn":65001}`:              "asn must be in 64800..65000, 4200000000..4294967294",
+		`{"asn":"65001"}`:            "asn must be in",
+		`{"asn":"AS64900"}`:          "asn must be a whole number or a string of one",
+		`{"asn":64900.5}`:            "asn must be an integer",
+		`{"asn":true}`:               "asn must be an integer",
+		`{"asn":64900,"local":"0"}`:  "local must be in 1..4294967294",
+		`{"asn":64900,"local":"x1"}`: "local must be a whole number",
+	} {
+		if err := g.Validate(rules, json.RawMessage(raw), Create); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v, want %q", raw, err, want)
+		}
+	}
+	s, _ := json.Marshal(g.Object(rules, Create)["properties"].(map[string]any)["asn"])
+	want := `{"description":"A whole number, or a string of one. Allowed ranges: 64800..65000, 4200000000..4294967294.","oneOf":[{"maximum":4294967294,"minimum":64800,"type":"integer"},{"pattern":"^[+-]?[0-9]+$","type":"string"}]}`
+	if string(s) != want {
+		t.Errorf("schema\n got %s\nwant %s", s, want)
+	}
+}

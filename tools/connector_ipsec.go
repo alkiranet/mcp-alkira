@@ -26,7 +26,7 @@ func ConnectorIPSecGetAll() mcp.Tool {
 
 func ConnectorIPSecGetById() mcp.Tool {
 	return mcp.NewTool("connector_ipsec_get_by_id",
-		mcp.WithDescription("Get details of one IPSec connector by its ID."),
+		mcp.WithDescription("Get details of one IPSec connector by its ID. Pre-shared keys and the BGP key are masked."),
 		mcp.WithString("connectorId",
 			mcp.Required(),
 			mcp.Description("Connector ID."),
@@ -38,7 +38,7 @@ func ConnectorIPSecGetById() mcp.Tool {
 
 func ConnectorIPSecGetByName() mcp.Tool {
 	return mcp.NewTool("connector_ipsec_get_by_name",
-		mcp.WithDescription("Get details of one IPSec connector by its name."),
+		mcp.WithDescription("Get details of one IPSec connector by its name. Pre-shared keys and the BGP key are masked."),
 		mcp.WithString("connectorName",
 			mcp.Required(),
 			mcp.Description("Connector Name."),

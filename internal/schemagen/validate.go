@@ -53,7 +53,7 @@ func (g Generator) object(rules []ak.FieldRule, v any, mode Mode, path string) [
 		// elements by it.
 		case r.ReadOnly && !nestedID(r, mode, path):
 			errs = append(errs, fmt.Errorf("%s is read-only", path+k))
-		case r.Secret:
+		case r.Secret && !(r.WriteOnly && mode == Create):
 			errs = append(errs, fmt.Errorf("%s is a secret field and is not accepted", path+k))
 		case g.expired(r) && val != nil:
 			errs = append(errs, fmt.Errorf("%s is no longer accepted by the backend", path+k))
@@ -68,7 +68,7 @@ func (g Generator) object(rules []ak.FieldRule, v any, mode Mode, path string) [
 	}
 	if mode == Create {
 		for _, r := range rules {
-			if r.Required && !r.ReadOnly && !r.Secret && !g.expired(r) && m[r.Name] == nil {
+			if r.Required && !r.ReadOnly && (!r.Secret || r.WriteOnly) && !g.expired(r) && m[r.Name] == nil {
 				errs = append(errs, fmt.Errorf("%s is required", path+r.Name))
 			}
 		}
@@ -135,10 +135,24 @@ func (g Generator) value(r ak.FieldRule, t reflect.Type, v any, mode Mode, path 
 		}
 		return g.object(r.Fields, v, mode, path+".")
 	case reflect.Interface:
-		return nil
+		if !r.NumString {
+			return nil
+		}
+		str, isStr := v.(string)
+		switch {
+		case isStr && str == "" && !r.Required:
+			return nil
+		case isStr && numString.MatchString(str):
+			v = json.Number(strings.TrimPrefix(str, "+"))
+		case isStr:
+			return []error{fmt.Errorf("%s must be a whole number or a string of one", path)}
+		}
+		return scalarValue(r, "integer", reflect.Int64, v, path)
 	}
 	return scalarValue(r, scalarType(t), t.Kind(), v, path)
 }
+
+var numString = regexp.MustCompile(NumStringPattern)
 
 func scalarValue(r ak.FieldRule, kind string, k reflect.Kind, v any, path string) []error {
 	var text string
