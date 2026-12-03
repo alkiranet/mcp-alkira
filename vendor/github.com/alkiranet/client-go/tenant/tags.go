@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"reflect"
 	"regexp"
 	"slices"
@@ -22,9 +23,30 @@ import (
 // Tag grammar: `ak:"<key>[=<value>],..."`. "," separates keys and "|"
 // separates alternatives inside a value. Keys: required, default=<v>,
 // readonly, keep, immutable, maxlen=<n> (UTF-16 code units), charset=<name>
-// (name, hyphen, description, noline, slug, alnum), enum=<a|b>, min=<n>, max=<n>,
+// (name, hyphen, description, noline, slug, alnum, psk), enum=<a|b>, min=<n>, max=<n>,
 // range=<lo>..<hi>[|<lo>..<hi>], maxitems=<n>, minitems=<n>, distinct=<field>[|<field>],
-// secret, set, trimmed, expired=<epoch seconds>, flag=<FLAG>, src=<file:line>[|...].
+// secret, writeonly, masked, set, trimmed, expired=<epoch seconds>,
+// exclusive=<group>[:<side>], rederived, droppable, numstr, flag=<FLAG>, src=<file:line>[|...].
+// secret: a create or patch cannot set the field (a tool never takes it),
+// an update resends the stored value, and output masks it.
+// writeonly: a secret that a create may set, such as a pre-shared key the
+// caller chooses; a patch still cannot set it and output masks it. It
+// implies secret.
+// masked: an ordinary input field whose value output and DEBUG logs mask,
+// such as a file that embeds a registration token.
+// exclusive puts a field in one side of a group of mutually exclusive fields
+// of the same object; the side defaults to the field name. When a patch sets
+// a field of one side, an update drops the stored fields of the group's other
+// sides that the patch does not set, so a mode switch does not resend the
+// inactive side; the stored secrets of a dropped side go with it.
+// droppable, on an object field, lets an update drop it although it holds
+// stored secrets, which go with it: a patch that sets it or its parent to
+// null. Without it, an update that would drop a stored secret is refused.
+// numstr, on an any field, takes a whole number or a string of one, as TPS
+// fields typed Object that it parses with Long.parseLong; min, max and range
+// then apply to that number.
+// rederived, on a readonly field, marks a value the backend recomputes on
+// every save, so a change in it is not a change the request made.
 // keep, on a readonly field, resends the stored value on update: a create or
 // patch still cannot set it, but the backend's update copies it from the
 // request and resets it when it is missing.
@@ -40,19 +62,27 @@ import (
 // with the same value of any named JSON field; unset values are not compared.
 // required on a bool or number needs a pointer field, since a zero value
 // cannot be told apart from an unset one.
-// maxlen, charset, enum, min, max, range, maxitems, minitems, distinct, trimmed
-// and expired need src= on the same tag.
+// maxlen, charset, enum, min, max, range, maxitems, minitems, distinct, trimmed,
+// numstr and expired need src= on the same tag.
 // On create, an unset field with default= is sent with its default unless a
 // FlagIncludeField rule whose flag is off gates it.
 type FieldRule struct {
-	Name       string       // JSON name
-	GoName     string       // Go field name
-	Type       reflect.Type // Go field type
-	Required   bool
-	ReadOnly   bool
-	Keep       bool // readonly, resent from the stored body on update
-	Immutable  bool
-	Secret     bool
+	Name      string       // JSON name
+	GoName    string       // Go field name
+	Type      reflect.Type // Go field type
+	Required  bool
+	ReadOnly  bool
+	Keep      bool // readonly, resent from the stored body on update
+	Immutable bool
+	Secret    bool
+	// WriteOnly marks a secret a create may set (writeonly); Secret is also set.
+	WriteOnly bool
+	// Masked marks an input field whose value output masks (masked).
+	Masked bool
+	// NumString marks an any field that holds a whole number or a string of
+	// one, as TPS ASN fields typed Object accept (numstr); min, max and
+	// range then apply to that number.
+	NumString  bool
 	Set        bool
 	HasDefault bool
 	Default    string
@@ -67,9 +97,21 @@ type FieldRule struct {
 	Distinct   []string // JSON fields whose values must differ between elements
 	Trimmed    bool     // no leading or trailing space
 	Expired    int64    // epoch seconds; 0: never
+	Exclusive  string   // group[:side]
+	Rederived  bool
+	Droppable  bool // a patch may null it and drop the stored secrets it holds
 	Flag       string
 	Src        []string
 	Fields     []FieldRule
+}
+
+// ExclusiveGroup splits the exclusive= value of r into its group and side.
+func (r FieldRule) ExclusiveGroup() (group, side string) {
+	group, side, ok := strings.Cut(r.Exclusive, ":")
+	if !ok {
+		side = r.Name
+	}
+	return group, side
 }
 
 // Range is one closed interval of a range= rule.
@@ -88,6 +130,9 @@ var charsets = map[string]*regexp.Regexp{
 	"slug": regexp.MustCompile(`^[a-zA-Z0-9_-]*$`),
 	// alnum: TPS InternetApplication.fqdnPrefix (InternetApplication.java:80-82).
 	"alnum": regexp.MustCompile(`^[a-zA-Z0-9]*$`),
+	// psk: TPS pre-shared key characters (IPsecConnectorSite.java:68;
+	// ZscalerInternetAccessService.java:112; IPSecTunnel.java:35).
+	"psk": regexp.MustCompile("^[a-zA-Z0-9\t ./<>?;:'`!@#$%^&*()\\[\\]{}_+=|\\-]*$"),
 }
 
 // CharsetPattern returns the regular expression of a charset= name.
@@ -179,7 +224,7 @@ func parseStruct(t reflect.Type, seen map[reflect.Type]bool) ([]FieldRule, error
 				return nil, fmt.Errorf("ak tags: %s.%s: distinct=%s names no field of the element", t.Name(), f.Name, d)
 			}
 		}
-		if r.Secret {
+		if r.Secret || r.Masked {
 			secretKeys.Store(strings.ToLower(name), true)
 		}
 		rules = append(rules, r)
@@ -200,7 +245,7 @@ func parseTag(tag string, ft reflect.Type) (FieldRule, error) {
 			return r, fmt.Errorf("duplicate key %q", key)
 		}
 		seen[key] = true
-		flagKey := key == "required" || key == "readonly" || key == "immutable" || key == "secret" || key == "set" || key == "trimmed" || key == "keep"
+		flagKey := key == "required" || key == "readonly" || key == "immutable" || key == "secret" || key == "writeonly" || key == "masked" || key == "set" || key == "trimmed" || key == "keep" || key == "rederived" || key == "droppable" || key == "numstr"
 		if flagKey && hasVal || !flagKey && (!hasVal || val == "") {
 			return r, fmt.Errorf("malformed key %q", item)
 		}
@@ -212,10 +257,31 @@ func parseTag(tag string, ft reflect.Type) (FieldRule, error) {
 			r.ReadOnly = true
 		case "keep":
 			r.Keep = true
+		case "rederived":
+			r.Rederived = true
+		case "droppable":
+			if structOf(ft) == nil {
+				return r, errors.New("droppable on a field that holds no object")
+			}
+			r.Droppable = true
+		case "exclusive":
+			if g, side, ok := strings.Cut(val, ":"); g == "" || ok && side == "" {
+				return r, fmt.Errorf("malformed key %q", item)
+			}
+			r.Exclusive = val
 		case "immutable":
 			r.Immutable = true
 		case "secret":
 			r.Secret = true
+		case "writeonly":
+			r.Secret, r.WriteOnly = true, true
+		case "masked":
+			r.Masked = true
+		case "numstr":
+			if elem != reflect.Interface {
+				return r, errors.New("numstr on a field that is not an any")
+			}
+			r.NumString, constraint = true, true
 		case "trimmed":
 			if elem != reflect.String {
 				return r, fmt.Errorf("trimmed on a non-string field")
@@ -261,7 +327,7 @@ func parseTag(tag string, ft reflect.Type) (FieldRule, error) {
 			if err != nil {
 				return r, fmt.Errorf("%s=%s: not an integer", key, val)
 			}
-			if !isInt(elem) {
+			if !isInt(elem) && elem != reflect.Interface {
 				return r, fmt.Errorf("%s on a non-integer field", key)
 			}
 			if key == "min" {
@@ -271,7 +337,7 @@ func parseTag(tag string, ft reflect.Type) (FieldRule, error) {
 			}
 			constraint = true
 		case "range":
-			if !isInt(elem) {
+			if !isInt(elem) && elem != reflect.Interface {
 				return r, fmt.Errorf("range on a non-integer field")
 			}
 			for _, part := range strings.Split(val, "|") {
@@ -321,6 +387,9 @@ func parseTag(tag string, ft reflect.Type) (FieldRule, error) {
 			return r, fmt.Errorf("unknown key %q", key)
 		}
 	}
+	if (r.Ranges != nil || r.Min != nil || r.Max != nil) && elemKind(ft) == reflect.Interface && !r.NumString {
+		return r, errors.New("min, max or range on an any field without numstr")
+	}
 	if r.Ranges != nil && (r.Min != nil || r.Max != nil) {
 		return r, errors.New("range with min or max")
 	}
@@ -332,6 +401,12 @@ func parseTag(tag string, ft reflect.Type) (FieldRule, error) {
 	}
 	if r.Keep && !r.ReadOnly {
 		return r, errors.New("keep without readonly")
+	}
+	if r.Rederived && !r.ReadOnly {
+		return r, errors.New("rederived without readonly")
+	}
+	if r.Exclusive != "" && r.ReadOnly {
+		return r, errors.New("exclusive on a readonly field")
 	}
 	// A zero bool or number cannot be told apart from an unset one, so a
 	// required one must be a pointer.
@@ -431,6 +506,12 @@ func validateField(r FieldRule, fv reflect.Value, patch bool, path string) error
 	for fv.Kind() == reflect.Pointer || fv.Kind() == reflect.Interface {
 		fv = fv.Elem()
 	}
+	// A required string set to "" or spaces counts as missing: a pointer
+	// field would otherwise pass the presence check with a blank value
+	// (a blank Versa or Zscaler key stores no usable key).
+	if r.Required && fv.Kind() == reflect.String && strings.TrimSpace(fv.String()) == "" {
+		return fmt.Errorf("%w: %s is required and cannot be blank", ErrInvalidInput, path)
+	}
 	switch fv.Kind() {
 	case reflect.Slice, reflect.Array:
 		if r.MaxItems > 0 && fv.Len() > r.MaxItems {
@@ -524,6 +605,9 @@ func checkScalarRules(r FieldRule, v reflect.Value, path string) error {
 		}
 		v = v.Elem()
 	}
+	if r.NumString {
+		return checkNumString(r, v, path)
+	}
 	switch {
 	case v.Kind() == reflect.String:
 		s := v.String()
@@ -560,6 +644,42 @@ func checkScalarRules(r FieldRule, v reflect.Value, path string) error {
 		if r.Enum != nil && !contains(r.Enum, strconv.FormatInt(n, 10)) {
 			return fmt.Errorf("%w: %s must be one of %s", ErrInvalidInput, path, strings.Join(r.Enum, ", "))
 		}
+	}
+	return nil
+}
+
+// checkNumString checks the value of a numstr field: a whole JSON number or
+// a string of one, within min, max and range. An empty string counts as
+// unset, as TPS @MultiRange reads it, unless the field is required.
+func checkNumString(r FieldRule, v reflect.Value, path string) error {
+	var n int64
+	var err error
+	switch {
+	case v.Kind() == reflect.String:
+		if v.String() == "" && !r.Required {
+			return nil
+		}
+		n, err = strconv.ParseInt(v.String(), 10, 64)
+	case v.CanInt():
+		n = v.Int()
+	case v.CanUint() && v.Uint() <= math.MaxInt64:
+		n = int64(v.Uint())
+	case v.CanFloat() && v.Float() == math.Trunc(v.Float()) && math.Abs(v.Float()) < 1<<62:
+		n = int64(v.Float())
+	default:
+		err = errors.New("not a whole number")
+	}
+	if err != nil {
+		return fmt.Errorf("%w: %s must be a whole number or a string of one", ErrInvalidInput, path)
+	}
+	if r.Min != nil && n < *r.Min {
+		return fmt.Errorf("%w: %s must be at least %d", ErrInvalidInput, path, *r.Min)
+	}
+	if r.Max != nil && n > *r.Max {
+		return fmt.Errorf("%w: %s must be at most %d", ErrInvalidInput, path, *r.Max)
+	}
+	if r.Ranges != nil && !inRanges(r.Ranges, n) {
+		return fmt.Errorf("%w: %s must be in %s", ErrInvalidInput, path, rangesText(r.Ranges))
 	}
 	return nil
 }
