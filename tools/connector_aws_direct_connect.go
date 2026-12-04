@@ -6,7 +6,7 @@ import (
 
 func ConnectorAwsDirectConnectGetAll() mcp.Tool {
 	return mcp.NewTool("connector_aws_direct_connect_get_all",
-		mcp.WithDescription("Get all AWS Direct Connect connectors"),
+		mcp.WithDescription("Get all AWS Direct Connect connectors. BGP keys are masked."),
 		mcp.WithString("offset",
 			mcp.Description("Pagination offset"),
 			mcp.DefaultString("0"),
@@ -22,7 +22,7 @@ func ConnectorAwsDirectConnectGetAll() mcp.Tool {
 
 func ConnectorAwsDirectConnectGetById() mcp.Tool {
 	return mcp.NewTool("connector_aws_direct_connect_get_by_id",
-		mcp.WithDescription("Get details of one AWS Direct Connect connector by its ID."),
+		mcp.WithDescription("Get details of one AWS Direct Connect connector by its ID. BGP keys are masked."),
 		mcp.WithString("connectorId",
 			mcp.Required(),
 			mcp.Description("Connector ID."),
@@ -34,7 +34,7 @@ func ConnectorAwsDirectConnectGetById() mcp.Tool {
 
 func ConnectorAwsDirectConnectGetByName() mcp.Tool {
 	return mcp.NewTool("connector_aws_direct_connect_get_by_name",
-		mcp.WithDescription("Get details of one AWS Direct Connect connector by its name."),
+		mcp.WithDescription("Get details of one AWS Direct Connect connector by its name. BGP keys are masked."),
 		mcp.WithString("connectorName",
 			mcp.Required(),
 			mcp.Description("Connector Name."),
