@@ -502,7 +502,7 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
-    "description": "Get all Azure ExpressRoute connectors",
+    "description": "Get all Azure ExpressRoute connectors. Tunnel pre-shared keys are masked.",
     "inputSchema": {
       "properties": {
         "limit": {
@@ -527,7 +527,7 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
-    "description": "Get details of one Azure ExpressRoute connector by its ID.",
+    "description": "Get details of one Azure ExpressRoute connector by its ID. Tunnel pre-shared keys are masked.",
     "inputSchema": {
       "properties": {
         "connectorId": {
@@ -549,7 +549,7 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
-    "description": "Get details of one Azure ExpressRoute connector by its name.",
+    "description": "Get details of one Azure ExpressRoute connector by its name. Tunnel pre-shared keys are masked.",
     "inputSchema": {
       "properties": {
         "connectorName": {

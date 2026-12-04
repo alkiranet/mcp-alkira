@@ -6,7 +6,7 @@ import (
 
 func ConnectorAzureExpressRouteGetAll() mcp.Tool {
 	return mcp.NewTool("connector_azure_express_route_get_all",
-		mcp.WithDescription("Get all Azure ExpressRoute connectors"),
+		mcp.WithDescription("Get all Azure ExpressRoute connectors. Tunnel pre-shared keys are masked."),
 		mcp.WithString("offset",
 			mcp.Description("Pagination offset"),
 			mcp.DefaultString("0"),
@@ -22,7 +22,7 @@ func ConnectorAzureExpressRouteGetAll() mcp.Tool {
 
 func ConnectorAzureExpressRouteGetById() mcp.Tool {
 	return mcp.NewTool("connector_azure_express_route_get_by_id",
-		mcp.WithDescription("Get details of one Azure ExpressRoute connector by its ID."),
+		mcp.WithDescription("Get details of one Azure ExpressRoute connector by its ID. Tunnel pre-shared keys are masked."),
 		mcp.WithString("connectorId",
 			mcp.Required(),
 			mcp.Description("Connector ID."),
@@ -34,7 +34,7 @@ func ConnectorAzureExpressRouteGetById() mcp.Tool {
 
 func ConnectorAzureExpressRouteGetByName() mcp.Tool {
 	return mcp.NewTool("connector_azure_express_route_get_by_name",
-		mcp.WithDescription("Get details of one Azure ExpressRoute connector by its name."),
+		mcp.WithDescription("Get details of one Azure ExpressRoute connector by its name. Tunnel pre-shared keys are masked."),
 		mcp.WithString("connectorName",
 			mcp.Required(),
 			mcp.Description("Connector Name."),
