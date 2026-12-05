@@ -4193,7 +4193,7 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
-    "description": "Get all Zscaler security services",
+    "description": "Get all Zscaler security services. Pre-shared keys are masked.",
     "inputSchema": {
       "properties": {
         "limit": {
@@ -4218,7 +4218,7 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
-    "description": "Get details of one Zscaler security service by its ID.",
+    "description": "Get details of one Zscaler security service by its ID. Pre-shared keys are masked.",
     "inputSchema": {
       "properties": {
         "serviceId": {
@@ -4240,7 +4240,7 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
-    "description": "Get details of one Zscaler security service by its name.",
+    "description": "Get details of one Zscaler security service by its name. Pre-shared keys are masked.",
     "inputSchema": {
       "properties": {
         "serviceName": {
