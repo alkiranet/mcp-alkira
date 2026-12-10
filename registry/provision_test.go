@@ -253,7 +253,7 @@ func TestProvision_PreviewSetAndDependencies(t *testing.T) {
 		`* CONNECTOR:1303 ADDED "c1" (IPsec), by caller`,
 		`  SEGMENT:12 ADDED "s1", by another user other@example.com [OTHER USER]`,
 		`Required by the backend, not selected: SEGMENT:12 "s1" (needed by CONNECTOR:1303).`,
-		`Request body: [{"changeType":"ADDED","entity":{"id":"1303","type":"CONNECTOR","subType":"IPsec"}}]`,
+		`Request body: [{"changeType":"ADDED","entity":{"id":"1303","type":"CONNECTOR","subType":"IPsec"},"bestEffortAllowed":true,"cleanupType":"REQUIRED"}]`,
 		"Changes are provisioned from the portal.",
 	} {
 		if !strings.Contains(r.Text, want) {
@@ -278,7 +278,7 @@ func TestProvision_PreviewSetAndDependencies(t *testing.T) {
 
 	r = e.call("tenant_network_provision_preview", map[string]any{"select": "all"})
 	mustOK(t, r)
-	want := `Request body: [{"changeType":"ADDED","entity":{"id":"1303","type":"CONNECTOR","subType":"IPsec"}},` +
+	want := `Request body: [{"changeType":"ADDED","entity":{"id":"1303","type":"CONNECTOR","subType":"IPsec"},"bestEffortAllowed":true,"cleanupType":"REQUIRED"},` +
 		`{"changeType":"MODIFIED","entity":{"id":"40","type":"NAT_POLICY"}},` +
 		`{"changeType":"MODIFIED","entity":{"id":"7","type":"CONNECTOR_TEMPLATE"},"subType":"REMOTE_ACCESS"},` +
 		`{"changeType":"ADDED","entity":{"id":"9","type":"PREFIX_LIST"}},` +
@@ -343,16 +343,14 @@ func TestProvision_PreviewPortalBody(t *testing.T) {
 	sel := []any{"CONNECTOR:1303", "SEGMENT:12", "CONNECTOR_TEMPLATE:7", "CXP:USEAST-AZURE-1", "CONNECTOR:1400"}
 	r := e.call("tenant_network_provision_preview", map[string]any{"select": sel})
 	mustOK(t, r)
-	want := `Request body: [{"changeType":"ADDED","entity":{"id":"1303","type":"CONNECTOR","subType":"IPsec"}},` +
+	want := `Request body: [{"changeType":"ADDED","entity":{"id":"1303","type":"CONNECTOR","subType":"IPsec"},"bestEffortAllowed":true,"cleanupType":"REQUIRED"},` +
 		`{"changeType":"MODIFIED","entity":{"id":"7","type":"CONNECTOR_TEMPLATE"},"subType":"REMOTE_ACCESS"},` +
 		`{"changeType":"ADDED","entity":{"id":"12","type":"SEGMENT"}}]`
 	if !strings.Contains(r.Text, want) {
 		t.Errorf("body\n%s\nwant %s", r.Text, want)
 	}
 
-	// RELEASE-PROV-BEST-EFFORT-CLEANUP adds bestEffortAllowed and the STANDARD cleanup type where allowed.
-	e.portal.set(func(p *provPortal) { p.flags = []string{"RELEASE-PROV-BEST-EFFORT-CLEANUP"} })
-	e.srv = e.server(e.portal.client("tenant-b"))
+	// Changes that allow it carry bestEffortAllowed and the STANDARD cleanup type.
 	r = e.call("tenant_network_provision_preview", map[string]any{"select": []any{"SEGMENT:12", "CONNECTOR:1303"}})
 	mustOK(t, r)
 	if !strings.Contains(r.Text, `Request body: [{"changeType":"ADDED","entity":{"id":"1303","type":"CONNECTOR","subType":"IPsec"},"bestEffortAllowed":true,"cleanupType":"REQUIRED"},{"changeType":"ADDED","entity":{"id":"12","type":"SEGMENT"}}]`) {
@@ -433,21 +431,11 @@ func TestProvision_FailedEntityWarning(t *testing.T) {
 	}
 }
 
-// Dry-run validation: flag gate (HS14 text), body without cleanup options, conflicts.
+// Dry-run validation: body without cleanup options, conflicts.
 func TestProvision_Validate(t *testing.T) {
 	e := newProvEnv(t)
 	e.fixture()
 	sel := []any{"CONNECTOR:1303", "SEGMENT:12"}
-	mustRefuse(t, e.call("tenant_network_validate", map[string]any{"select": sel}), "not_enabled",
-		"Dry-run validation is not enabled for this tenant (tenant feature RELEASE-DRY-RUN-NETWORK-VALIDATION is off); nothing was sent.")
-	if n := len(e.portal.posts()); n != 0 {
-		t.Fatalf("%d POSTs", n)
-	}
-
-	e.portal.set(func(p *provPortal) {
-		p.flags = []string{"RELEASE-DRY-RUN-NETWORK-VALIDATION", "RELEASE-PROV-BEST-EFFORT-CLEANUP"}
-	})
-	e.srv = e.server(e.portal.client("tenant-v"))
 	r := e.call("tenant_network_validate", map[string]any{"select": sel})
 	mustOK(t, r)
 	if !strings.Contains(r.Text, "validation request id vr-1") {
@@ -582,8 +570,6 @@ func TestProvision_ChangesGetReadsOnlyChanges(t *testing.T) {
 func TestProvision_PlanFailure(t *testing.T) {
 	e := newProvEnv(t)
 	e.fixture()
-	e.portal.set(func(p *provPortal) { p.flags = []string{"RELEASE-DRY-RUN-NETWORK-VALIDATION"} })
-	e.srv = e.server(e.portal.client("tenant-plan"))
 	sel := []any{"CONNECTOR:1303", "SEGMENT:12"}
 	e.portal.set(func(p *provPortal) {
 		p.fail = map[string]fault{"/tenantnetworks/7/networkpolicy/changes": {status: 500, body: `{"message":"Request failed"}`}}
