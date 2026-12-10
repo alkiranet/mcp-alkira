@@ -133,8 +133,8 @@ var sdwanSpecs = []familySpec{
 			{nil, withFields(arubaCreate("a1"), map[string]any{"billingTags": []any{3}}), withFields(arubaCreate("a1"), map[string]any{"billingTags": []any{3}}), nil},
 			{[]string{"SCALE-GROUPS-FOR-USER-AND-SITES"}, withFields(arubaCreate("a1"), map[string]any{"scaleGroupId": "sg-1"}),
 				withFields(arubaCreate("a1"), map[string]any{"scaleGroupId": "sg-1"}), []string{"SCALE-GROUPS-FOR-USER-AND-SITES"}},
-			{[]string{"RELEASE-CONNECTOR-ARUBA-EDGE-CONNECT-ALLOW-LIST"}, withFields(arubaCreate("a1"), map[string]any{"allowList": []any{"198.51.100.0/24"}}),
-				withFields(arubaCreate("a1"), map[string]any{"allowList": []any{"198.51.100.0/24"}}), []string{"RELEASE-CONNECTOR-ARUBA-EDGE-CONNECT-ALLOW-LIST"}},
+			{nil, withFields(arubaCreate("a1"), map[string]any{"allowList": []any{"198.51.100.0/24"}}),
+				withFields(arubaCreate("a1"), map[string]any{"allowList": []any{"198.51.100.0/24"}}), nil},
 		},
 		invalid: map[string]toolCase{
 			// TPS accepts a description with a trailing space.
@@ -156,8 +156,8 @@ var sdwanSpecs = []familySpec{
 			{nil, ciscoCreate("c1"), ciscoCreate("c1"), nil},
 			{[]string{"BILLING-TAGS"}, withFields(ciscoCreate("c1"), map[string]any{"billingTags": []any{3}}),
 				withFields(ciscoCreate("c1"), map[string]any{"billingTags": []any{3}}), []string{"BILLING-TAGS"}},
-			{[]string{"RELEASE-CONNECTOR-CISCO-SDWAN-ALLOW-LIST"}, withFields(ciscoCreate("c1"), map[string]any{"type": "CAT8000V", "allowList": []any{"198.51.100.0/24"}}),
-				withFields(ciscoCreate("c1"), map[string]any{"type": "CAT8000V", "allowList": []any{"198.51.100.0/24"}}), []string{"RELEASE-CONNECTOR-CISCO-SDWAN-ALLOW-LIST"}},
+			{nil, withFields(ciscoCreate("c1"), map[string]any{"type": "CAT8000V", "allowList": []any{"198.51.100.0/24"}}),
+				withFields(ciscoCreate("c1"), map[string]any{"type": "CAT8000V", "allowList": []any{"198.51.100.0/24"}}), nil},
 			// The portal never sends ?async=true for this family, so the flag changes nothing.
 			{[]string{"RELEASE-ASYNC-NETWORK-ENTITY-VALIDATION-PHASE-1"}, ciscoCreate("c1"), ciscoCreate("c1"), nil},
 		},

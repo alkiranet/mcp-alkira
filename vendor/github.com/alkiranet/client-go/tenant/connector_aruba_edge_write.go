@@ -31,7 +31,7 @@ type ConnectorArubaEdgeConfig struct {
 	// mode (ArubaEdgeConnectorServiceImpl.java:723-739).
 	Version     string   `json:"version" ak:"required,src=ArubaEdgeConnector.java:115-117"`
 	BillingTags []int64  `json:"billingTags,omitempty"`
-	AllowList   []string `json:"allowList,omitempty" ak:"flag=RELEASE-CONNECTOR-ARUBA-EDGE-CONNECT-ALLOW-LIST"`
+	AllowList   []string `json:"allowList,omitempty"`
 	// ArubaEdgeVRFMappings maps EdgeConnect segments to Alkira segment ids;
 	// more than one needs version 9 or later
 	// (ArubaEdgeConnectorServiceImpl.java:136-142).
@@ -104,7 +104,6 @@ var connectorArubaEdgeDescriptor = Descriptor{
 	CrossCheck:         checkConnectorArubaEdge,
 	Flags: []FlagRule{
 		{Flag: "SCALE-GROUPS-FOR-USER-AND-SITES", Effect: FlagIncludeField, Field: "scaleGroupId", UISource: "src/views/network/provision/objectConfig/silverPeakConfig/silverPeakComponent/index.js:183-185|:544-545"},
-		{Flag: "RELEASE-CONNECTOR-ARUBA-EDGE-CONNECT-ALLOW-LIST", Effect: FlagIncludeField, Field: "allowList", UISource: "src/views/network/provision/objectConfig/silverPeakConfig/silverPeakComponent/index.js:187-189|:546-549"},
 	},
 }
 

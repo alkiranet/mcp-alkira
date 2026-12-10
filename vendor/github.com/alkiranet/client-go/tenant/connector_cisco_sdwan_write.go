@@ -29,7 +29,7 @@ type ConnectorCiscoSdwanConfig struct {
 	// (CiscoSDWANIngressServiceImpl.java:126-138).
 	Version     string   `json:"version" ak:"required,src=CiscoSDWANIngress.java:111-113"`
 	BillingTags []int64  `json:"billingTags,omitempty" ak:"flag=BILLING-TAGS"`
-	AllowList   []string `json:"allowList,omitempty" ak:"flag=RELEASE-CONNECTOR-CISCO-SDWAN-ALLOW-LIST"`
+	AllowList   []string `json:"allowList,omitempty"`
 	// Type is the edge platform; the backend stores VEDGE when it is unset and
 	// refuses a change (CiscoSDWANIngressServiceImpl.java:205-207).
 	Type *string `json:"type,omitempty" ak:"immutable,enum=VEDGE|CSR|CAT8000V,src=CiscoSDWANIngress.java:136-137|Defaults.java:1407-1415|CiscoSDWANIngressServiceImpl.java:205-207"`
@@ -106,7 +106,6 @@ var connectorCiscoSdwanDescriptor = Descriptor{
 	CrossCheck:         checkConnectorCiscoSdwan,
 	Flags: []FlagRule{
 		{Flag: "BILLING-TAGS", Effect: FlagIncludeField, Field: "billingTags", UISource: "src/views/network/provision/objectConfig/sdwanConfig/AddConnector/index.js:94|:584"},
-		{Flag: "RELEASE-CONNECTOR-CISCO-SDWAN-ALLOW-LIST", Effect: FlagIncludeField, Field: "allowList", UISource: "src/views/network/provision/objectConfig/sdwanConfig/AddConnector/index.js:301-303|:590-600"},
 	},
 }
 

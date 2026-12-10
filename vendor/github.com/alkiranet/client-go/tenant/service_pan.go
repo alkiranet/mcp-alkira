@@ -46,9 +46,9 @@ type ServicePanConfig struct {
 	PanoramaIPAddresses []string `json:"panoramaIPAddresses,omitempty"`
 	PanoramaDeviceGroup *string  `json:"panoramaDeviceGroup,omitempty" ak:"immutable,src=PANFWServiceLogicImpl.java:654-697"`
 	PanoramaTemplate    *string  `json:"panoramaTemplate,omitempty" ak:"immutable,src=PANFWServiceLogicImpl.java:654-697"`
-	ScmEnabled          *bool    `json:"scmEnabled,omitempty" ak:"immutable,flag=RELEASE-SERVICE-PAN-SCM-ADVANCED-ROUTING,src=PANFWServiceLogicImpl.java:654-697"`
-	ScmFolder           *string  `json:"scmFolder,omitempty" ak:"immutable,flag=RELEASE-SERVICE-PAN-SCM-ADVANCED-ROUTING,src=PANFWServiceLogicImpl.java:654-697"`
-	RoutingType         *string  `json:"routingType,omitempty" ak:"immutable,enum=|advanced,flag=RELEASE-SERVICE-PAN-SCM-ADVANCED-ROUTING,src=PANFWService.java:111-112"`
+	ScmEnabled          *bool    `json:"scmEnabled,omitempty" ak:"immutable,src=PANFWServiceLogicImpl.java:654-697"`
+	ScmFolder           *string  `json:"scmFolder,omitempty" ak:"immutable,src=PANFWServiceLogicImpl.java:654-697"`
+	RoutingType         *string  `json:"routingType,omitempty" ak:"immutable,enum=|advanced,src=PANFWService.java:111-112"`
 	LicenseType         string   `json:"licenseType" ak:"required,immutable,enum=BRING_YOUR_OWN|PAY_AS_YOU_GO,src=PANFWService.java:121|Defaults.java:671-673"`
 	// SubLicenseType is required for BRING_YOUR_OWN and refused otherwise (PANFWServiceLogicImpl.java:256-262).
 	SubLicenseType *string `json:"subLicenseType,omitempty" ak:"immutable,enum=CREDIT_BASED|MODEL_BASED,src=PANFWService.java:215-217"`
@@ -137,9 +137,6 @@ var servicePanDescriptor = func() Descriptor {
 	d.Flags = []FlagRule{
 		{Flag: "RELEASE-SERVICE-PAN-ALLOW-LIST", Effect: FlagIncludeField, Field: "allowList", Refuse: true, UISource: add + ":163|:1240-1243"},
 		{Flag: "BILLING-TAGS", Effect: FlagIncludeField, Field: "billingTags", UISource: add + ":227|:1228"},
-		{Flag: "RELEASE-SERVICE-PAN-SCM-ADVANCED-ROUTING", Effect: FlagIncludeField, Field: "scmEnabled", UISource: add + ":1235-1239"},
-		{Flag: "RELEASE-SERVICE-PAN-SCM-ADVANCED-ROUTING", Effect: FlagIncludeField, Field: "routingType", UISource: add + ":1235-1239"},
-		{Flag: "RELEASE-SERVICE-PAN-SCM-ADVANCED-ROUTING", Effect: FlagIncludeField, Field: "scmFolder", UISource: add + ":1235-1239"},
 	}
 	return d
 }()
