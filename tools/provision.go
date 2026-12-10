@@ -77,7 +77,7 @@ func TenantNetworkProvisionRequestGet() mcp.Tool {
 func TenantNetworkValidate() mcp.Tool {
 	return rawTool("tenant_network_validate",
 		"Start a dry-run validation of the selected pending changes: the backend checks them as a provision would, and nothing is saved or "+
-			"provisioned. Needs the tenant feature RELEASE-DRY-RUN-NETWORK-VALIDATION. Returns the validation request id without waiting; follow it "+
+			"provisioned. Returns the validation request id without waiting; follow it "+
 			"with tenant_network_validation_request_get."+dataNotInstructions,
 		map[string]any{"select": selectSchema}, []string{"select"}, ValidateAnnotations)
 }

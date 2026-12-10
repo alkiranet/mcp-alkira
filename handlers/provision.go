@@ -20,12 +20,8 @@ import (
 // diffV2/utils/dataTransform.js:12-226 and src/_api/topology.js:210-220.
 // Changes are provisioned from the portal; no tool here provisions.
 
-// Feature flags the portal reads for the provision body.
-const (
-	bestEffortCleanupFlag = "RELEASE-PROV-BEST-EFFORT-CLEANUP"
-	// cleanupStandard is RETRY_METHOD.STANDARD (karrawa _core/constants/index.js:1388-1391).
-	cleanupStandard = "REQUIRED"
-)
+// cleanupStandard is RETRY_METHOD.STANDARD (karrawa _core/constants/index.js:1388-1391).
+const cleanupStandard = "REQUIRED"
 
 // Attributions of a pending change (dataTransform.js:12-18).
 const (
@@ -508,7 +504,7 @@ func plan(ctx context.Context, client *ak.AlkiraClient, sel selection, reads pla
 	if err != nil {
 		return nil, err
 	}
-	in.Body = body(in.Changes, !reads.forValidation && slices.Contains(in.Flags, bestEffortCleanupFlag))
+	in.Body = body(in.Changes, !reads.forValidation)
 	in.Dependencies = unselectedDependencies(in.Changes)
 	var states []ak.ValidationState
 	if reads.validation {
@@ -812,9 +808,6 @@ func Validate(p *WritePipeline) func(*ak.AlkiraClient) ToolHandler {
 			flags, err := client.EnabledFeatures(ctx)
 			if err != nil {
 				return writeGateRefusal(fmt.Errorf("%w: %w", ak.ErrFlagsUnavailable, err)), nil
-			}
-			if !slices.Contains(flags, ak.DryRunValidationFlag) {
-				return refuse("not_enabled", "Dry-run validation is not enabled for this tenant (tenant feature "+ak.DryRunValidationFlag+" is off); nothing was sent."), nil
 			}
 			in, err := plan(ctx, client, sel, planReads{flags: flags, haveFlags: true, forValidation: true})
 			if errors.Is(err, errNoCaller) {
