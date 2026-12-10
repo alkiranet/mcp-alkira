@@ -79,9 +79,7 @@ func NewRoutePolicy(ac *AlkiraClient) *AlkiraApi[RoutePolicySummary] {
 // RoutePolicyConfig is the write model of a route policy (TPS
 // model/routepolicy/RoutePolicy.java). type is not modelled: the backend
 // reads it as USER_CONFIGURED when unset (RoutePolicy.java:140-142), and the
-// merge resends the stored value. targetConnectorCategory and
-// sourceRoutesPrefixListId are sent only while
-// RELEASE-AZURE-VGW-AND-GCP-VPC-ROUTE-POLICY is on, as the portal does.
+// merge resends the stored value.
 type RoutePolicyConfig struct {
 	ID          json.Number `json:"id,omitempty" ak:"readonly"`
 	Name        string      `json:"name" ak:"required,maxlen=256,trimmed,charset=name,src=RoutePolicy.java:68-72|RoutePolicyEntity.java:56-58"`
@@ -100,8 +98,8 @@ type RoutePolicyConfig struct {
 	ExcludedGroups []int64                 `json:"excludedGroups,omitempty"`
 	Rules          []RoutePolicyConfigRule `json:"rules,omitempty"`
 
-	TargetConnectorCategory  *string `json:"targetConnectorCategory,omitempty" ak:"enum=USERS_AND_SITES|CLOUD,flag=RELEASE-AZURE-VGW-AND-GCP-VPC-ROUTE-POLICY,src=RoutePolicy.java:136|Defaults.java:225-229|CreateRoutePolicy.js:144-146"`
-	SourceRoutesPrefixListID *int64  `json:"sourceRoutesPrefixListId,omitempty" ak:"flag=RELEASE-AZURE-VGW-AND-GCP-VPC-ROUTE-POLICY,src=RoutePolicy.java:138|CreateRoutePolicy.js:111-114|:162-165"`
+	TargetConnectorCategory  *string `json:"targetConnectorCategory,omitempty" ak:"enum=USERS_AND_SITES|CLOUD,src=RoutePolicy.java:136|Defaults.java:225-229|CreateRoutePolicy.js:144-146"`
+	SourceRoutesPrefixListID *int64  `json:"sourceRoutesPrefixListId,omitempty" ak:"src=RoutePolicy.java:138|CreateRoutePolicy.js:111-114|:162-165"`
 
 	State               string      `json:"state,omitempty" ak:"readonly"`
 	PreviousState       string      `json:"previousState,omitempty" ak:"readonly"`
@@ -169,10 +167,6 @@ var routePolicyDescriptor = Descriptor{
 	Uniqueness:         Uniqueness{Key: "name", Scope: ScopeCollection},
 	StateGuard:         StateGuardD13,
 	Service:            ServiceTPS,
-	Flags: []FlagRule{
-		{Flag: "RELEASE-AZURE-VGW-AND-GCP-VPC-ROUTE-POLICY", Effect: FlagIncludeField, Field: "targetConnectorCategory", UISource: "src/views/network/provision/policies/routePolicies/CreateRoutePolicy.js:103-105|:144-146"},
-		{Flag: "RELEASE-AZURE-VGW-AND-GCP-VPC-ROUTE-POLICY", Effect: FlagIncludeField, Field: "sourceRoutesPrefixListId", UISource: "src/views/network/provision/policies/routePolicies/CreateRoutePolicy.js:103-105|:111-114|:162-165"},
-	},
 }
 
 // RoutePolicyDescriptor returns the route policy write descriptor.

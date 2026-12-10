@@ -13,7 +13,6 @@
         "additionalProperties": false,
         "properties": {
           "allowList": {
-            "description": "Applies only when the tenant feature RELEASE-CONNECTOR-VERSA-SDWAN-ALLOW-LIST is enabled.",
             "items": {
               "type": "string"
             },

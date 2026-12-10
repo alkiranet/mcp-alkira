@@ -221,11 +221,10 @@
             "type": "string"
           },
           "sourceRoutesPrefixListId": {
-            "description": "Prefix list id; list_prefix_get_by_name finds one by name and list_prefix_create makes one. Applies only when the tenant feature RELEASE-AZURE-VGW-AND-GCP-VPC-ROUTE-POLICY is enabled.",
+            "description": "Prefix list id; list_prefix_get_by_name finds one by name and list_prefix_create makes one.",
             "type": "integer"
           },
           "targetConnectorCategory": {
-            "description": "Applies only when the tenant feature RELEASE-AZURE-VGW-AND-GCP-VPC-ROUTE-POLICY is enabled.",
             "enum": [
               "USERS_AND_SITES",
               "CLOUD"

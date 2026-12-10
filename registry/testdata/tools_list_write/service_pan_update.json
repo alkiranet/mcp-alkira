@@ -182,7 +182,7 @@
             "type": "string"
           },
           "routingType": {
-            "description": "Cannot be changed after create. Applies only when the tenant feature RELEASE-SERVICE-PAN-SCM-ADVANCED-ROUTING is enabled.",
+            "description": "Cannot be changed after create.",
             "enum": [
               "",
               "advanced"
@@ -190,11 +190,11 @@
             "type": "string"
           },
           "scmEnabled": {
-            "description": "Cannot be changed after create. Applies only when the tenant feature RELEASE-SERVICE-PAN-SCM-ADVANCED-ROUTING is enabled.",
+            "description": "Cannot be changed after create.",
             "type": "boolean"
           },
           "scmFolder": {
-            "description": "Cannot be changed after create. Applies only when the tenant feature RELEASE-SERVICE-PAN-SCM-ADVANCED-ROUTING is enabled.",
+            "description": "Cannot be changed after create.",
             "type": "string"
           },
           "segmentOptions": {

@@ -43,7 +43,7 @@ type ConnectorVersaSdwanConfig struct {
 	// TunnelProtocol defaults to IPSEC, the only protocol the backend accepts
 	// for Versa on AWS and Azure (VersaSDWANConnectorValidator.java:27-37).
 	TunnelProtocol *string  `json:"tunnelProtocol,omitempty" ak:"enum=IPSEC,src=VersaSDWANConnector.java:145-146|VersaSDWANConnectorValidator.java:27-37"`
-	AllowList      []string `json:"allowList,omitempty" ak:"flag=RELEASE-CONNECTOR-VERSA-SDWAN-ALLOW-LIST"`
+	AllowList      []string `json:"allowList,omitempty"`
 	Enabled        *bool    `json:"enabled,omitempty"`
 
 	GroupID         *int64 `json:"groupId,omitempty" ak:"readonly"`
@@ -100,7 +100,6 @@ var connectorVersaSdwanDescriptor = Descriptor{
 	CrossCheck:         checkConnectorName,
 	Flags: []FlagRule{
 		{Flag: "BILLING-TAGS", Effect: FlagIncludeField, Field: "billingTags", UISource: "src/views/network/provision/objectConfig/versaSDWANConfig/addOrEdit/index.js:186-188|src/views/network/provision/objectConfig/versaSDWANConfig/utils.js:95"},
-		{Flag: "RELEASE-CONNECTOR-VERSA-SDWAN-ALLOW-LIST", Effect: FlagIncludeField, Field: "allowList", UISource: "src/views/network/provision/objectConfig/versaSDWANConfig/addOrEdit/index.js:47-49|src/views/network/provision/objectConfig/versaSDWANConfig/utils.js:61-64"},
 	},
 }
 

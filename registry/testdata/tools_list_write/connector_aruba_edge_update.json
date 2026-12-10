@@ -19,7 +19,6 @@
         "description": "RFC 7386 merge patch: fields set here replace the stored values, null removes a field, omitted fields keep their stored values.",
         "properties": {
           "allowList": {
-            "description": "Applies only when the tenant feature RELEASE-CONNECTOR-ARUBA-EDGE-CONNECT-ALLOW-LIST is enabled.",
             "items": {
               "type": "string"
             },
