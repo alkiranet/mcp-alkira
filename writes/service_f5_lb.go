@@ -13,7 +13,8 @@ var F5LBService = handlers.WriteFamily[ak.F5LBServiceConfig]{
 	Noun:         "F5 load balancer service",
 	Descriptor:   ak.F5LBServiceDescriptor(),
 	ImplicitNote: f5ServiceGroupsNote,
-	CreateNote: "Each instance references an F5 instance credential and, for BRING_YOUR_OWN, an F5 registration credential, created in the Alkira portal (no tool lists or creates credentials); " +
+	InUseRead:    f5VServerEndpointUsers,
+	CreateNote: "Each instance references an F5 instance credential and, for BRING_YOUR_OWN, an F5 registration credential, created in the Alkira portal or with credential_create (credential_get_all lists credentials); " +
 		"globalCidrListId names a global CIDR list tagged F5LB in the service's CXP. Billable once provisioned. " +
 		f5FlagNote,
 	UpdateNote: "Instances are matched by id: keep every stored instance in a patch on instances, or remove one with remove.instances. " +
@@ -31,7 +32,7 @@ const f5FlagNote = "ilbServiceGroupName and segmentOptions lbType take effect on
 
 // f5InstanceCredentialNote is the credential side effect of removing an F5
 // instance (TPS ServiceLogicImpl.java:970-987).
-const f5InstanceCredentialNote = "The F5 instance credential is used by its instance only: removing an instance not deployed yet deletes it at once, so re-adding the instance needs a new credential created in the Alkira portal; " +
+const f5InstanceCredentialNote = "The F5 instance credential is used by its instance only: removing an instance not deployed yet deletes it at once, so re-adding the instance needs a new credential, created in the Alkira portal or with credential_create; " +
 	"a deployed instance is marked for deletion and keeps its credential until the next provision removes it."
 
 // serviceGroupNote names the service group, with its implicit group, that

@@ -33,7 +33,7 @@ var ConnectorRemoteAccessTemplate = handlers.WriteFamily[ak.ConnectorRemoteAcces
 		return "its connectors " + strings.Join(names, ", ")
 	},
 	CreateNote: "The backend creates one remote access connector per arguments entry and generates the certificates and keys. " +
-		"Names are unique ignoring case. Each user group mapping names an existing user group; an LDAP mode takes ldapSettings with the id of a credential created in the Alkira portal. Billable once provisioned. " +
+		"Names are unique ignoring case. Each user group mapping names an existing user group; an LDAP mode takes ldapSettings with the id of a credential created in the Alkira portal or with credential_create (credential_get_all lists credentials). Billable once provisioned. " +
 		"advancedOptions cxpToNameServerMapping, fallbackToTcp, alwaysOnEnabled, preLogonEnabled and zeroTrustAccessPosture each depend on a tenant feature; with it off the backend drops the value, and the result lists it as not kept. deviceCertificate is sent only while the tenant feature ZTNA-PHASE-2 is on, and the result names it when left out. advancedOptions udpPort and tcpPort are set by the backend and cannot be given.",
 	UpdateNote: "A patch on segmentOptions or arguments replaces the whole list (RFC 7386); send every entry to keep. " +
 		"A patch whose arguments leave out the entry of a stored CXP is refused before any request, since the backend would delete that CXP's connector with no delete preview; to remove connectors, use connector_remote_access_delete. " +

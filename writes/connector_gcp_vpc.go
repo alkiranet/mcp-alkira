@@ -14,7 +14,7 @@ var ConnectorGcpVpc = handlers.WriteFamily[ak.ConnectorGcpVpcConfig]{
 	// lastEnabled moves without a user edit.
 	Volatile: []string{"lastEnabled"},
 	CreateNote: "Connector names are unique across every connector type and group, connectors marked for deletion included, and must not start with ALK-. segments holds exactly one segment name. " +
-		"credentialId is the id of a stored GCP credential; create it in the Alkira portal first, since no tool lists or creates credentials. vpcName is the GCP network name and customerRegion its GCP region; projectId defaults to the credential's project. " +
+		"credentialId is the id of a stored GCP credential; create it first, in the Alkira portal or with credential_create (credential_get_all lists credentials). vpcName is the GCP network name and customerRegion its GCP region; projectId defaults to the credential's project. " +
 		"The backend reads the VPC from GCP while it saves, so the network must exist and the credential must see it; it stamps vpcId and routingMode from it. " +
 		"Without gcpRouting the backend imports the default route and exports nothing. In gcpRouting.exportToCXPOptions, exportAllSubnets true takes no userInputPrefixes and false needs them; each entry is a SUBNET with the GCP subnet id or fqId. prefixListIds go with routeImportMode ADVERTISE_CUSTOM_PREFIX only. customerAsn defaults to 64522. " +
 		"The backend refuses size XSMALL or 5XSMALL unless the tenant feature SUPPORT-EXTRA-SMALL-SIZE-CONNECTOR-GCP is on. " +

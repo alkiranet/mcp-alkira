@@ -174,7 +174,7 @@
                             "type": "string"
                           },
                           "overlayIpReservationId": {
-                            "description": "Id (a UUID) of an IP reservation in the Alkira portal. No tool lists or creates IP reservations: create the reservation in the portal and paste its id here.",
+                            "description": "Id (a UUID) of an IP reservation; ip_reservation_get_all lists them and ip_reservation_create makes an overlay one. No tool creates a public one.",
                             "type": "string"
                           }
                         },
@@ -184,11 +184,11 @@
                         "additionalProperties": false,
                         "properties": {
                           "overlayIpReservationId": {
-                            "description": "Id (a UUID) of an IP reservation in the Alkira portal. No tool lists or creates IP reservations: create the reservation in the portal and paste its id here.",
+                            "description": "Id (a UUID) of an IP reservation; ip_reservation_get_all lists them and ip_reservation_create makes an overlay one. No tool creates a public one.",
                             "type": "string"
                           },
                           "publicIpReservationId": {
-                            "description": "Id (a UUID) of an IP reservation in the Alkira portal. No tool lists or creates IP reservations: create the reservation in the portal and paste its id here.",
+                            "description": "Id (a UUID) of an IP reservation; ip_reservation_get_all lists them and ip_reservation_create makes an overlay one. No tool creates a public one.",
                             "type": "string"
                           }
                         },

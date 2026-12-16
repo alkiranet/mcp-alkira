@@ -12,7 +12,7 @@ var ServiceInfoblox = handlers.WriteFamily[ak.ServiceInfobloxConfig]{
 	Descriptor:   ak.ServiceInfobloxDescriptor(),
 	ImplicitNote: serviceGroupNote,
 	CreateNote: "A service with NIOS instances needs gridMaster with name, gridMasterCredentialId and sharedSecretCredentialId; a NIOS_X-only service takes no gridMaster. " +
-		"Its credentials (Infoblox, grid master, instance and join token credentials) are created in the Alkira portal; no tool lists or creates credentials. " +
+		"Its credentials (Infoblox, grid master, instance and join token credentials) are created in the Alkira portal or with credential_create (credential_get_all lists credentials). " +
 		"globalCidrListId names a global CIDR list in the service's CXP holding one private /25. One Infoblox service per CXP and segment. Billable once provisioned.",
 	UpdateNote: "Instances are matched by id: keep every stored instance in a patch on instances, or remove one with remove.instances. cxp and an instance's platform cannot change. The backend refuses a changed globalCidrListId once the service has left PENDING, and a changed hostName, or type of a NIOS instance, once that instance is provisioned. " +
 		"Refused with no request while the service is FAILED, SCHEDULED or IN_PROGRESS, or while the network is FAILED and the service was provisioned before.",

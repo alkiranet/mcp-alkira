@@ -439,7 +439,7 @@ func TestWrite_DeleteCodeTampered(t *testing.T) {
 	sig := e.signer()
 	var hash [32]byte
 	copy(hash[:], buf[8:40])
-	otherFamily, _ := sig.Issue(e.portal.srv.URL+"/api#7", "gadget", "7", hash)
+	otherFamily, _ := sig.Issue(tenantID(e.portal.client()), "gadget", "7", hash)
 
 	for name, c := range map[string]struct{ id, code string }{
 		"mac byte":     {"7", base64.RawURLEncoding.EncodeToString(flipMAC)},
@@ -1523,5 +1523,31 @@ func TestWrite_AsyncValidationReadError(t *testing.T) {
 		!strings.Contains(r.Text, "Saved; the validation state (id WIDGET:DEFAULT:101) could not be read, so its result is unknown: ") ||
 		strings.Contains(r.Text, "validation is still running") {
 		t.Fatalf("text = %s", r.Text)
+	}
+}
+
+// A lost PUT or DELETE reports the backend text with the secrets of the
+// stored object masked.
+func TestWrite_LostResponseMasksSecrets(t *testing.T) {
+	echo := fault{status: 502, body: `{"message":"upstream failed for {\"psk\":\"s3cr3t-psk\",\"key\":\"site-key-1\"}"}`}
+	down := fault{status: 503, body: `{"message":"unavailable"}`}
+	for _, verb := range []string{"update", "delete"} {
+		e := newWriteEnv(t)
+		stored(e)
+		args, method, gets := map[string]any{"id": "7", "patch": map[string]any{"description": "x"}}, "PUT", 2
+		if verb == "delete" {
+			args, method, gets = map[string]any{"id": "7", "confirmCode": previewCode(t, e.call("widget_delete", map[string]any{"id": "7"}))}, "DELETE", 1
+		}
+		path := e.portal.base() + "/7"
+		e.portal.fail(method, path, echo)
+		for range gets {
+			e.portal.fail("GET", path, fault{status: 200, body: mustJSON(e.portal.object(7))})
+		}
+		e.portal.fail("GET", path, down)
+		r := e.call("widget_"+verb, args)
+		mustRefuse(t, r, "outcome_unknown", "upstream failed for")
+		if strings.Contains(r.Text+r.Refusal, "s3cr3t-psk") || strings.Contains(r.Text+r.Refusal, "site-key-1") {
+			t.Errorf("%s: secret in output: %s", verb, r.Text)
+		}
 	}
 }

@@ -14,7 +14,7 @@ var ConnectorOciVcn = handlers.WriteFamily[ak.ConnectorOciVcnConfig]{
 	// lastEnabled moves without a user edit.
 	Volatile: []string{"lastEnabled"},
 	CreateNote: "Connector names are unique across every connector type and group, connectors marked for deletion included, and must not start with ALK-. segments holds exactly one segment name. " +
-		"credentialId is the id of a stored OCI credential; create it in the Alkira portal first, since no tool lists or creates credentials. vcnId is the OCI id of the VCN and customerRegion its OCI region; one connector per VCN in a network. " +
+		"credentialId is the id of a stored OCI credential; create it first, in the Alkira portal or with credential_create (credential_get_all lists credentials). vcnId is the OCI id of the VCN and customerRegion its OCI region; one connector per VCN in a network. " +
 		"The backend reads the VCN from OCI while it saves, so the VCN must exist and the credential must see it. " +
 		"Without vcnRouting the backend exports the VCN CIDRs and imports the default route into every route table. " +
 		"The backend refuses size XSMALL or 5XSMALL unless the tenant feature SUPPORT-EXTRA-SMALL-SIZE-CONNECTOR-OCI is on. " +

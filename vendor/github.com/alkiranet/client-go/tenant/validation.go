@@ -87,9 +87,11 @@ func (ac *AlkiraClient) GetValidationState(ctx context.Context, id string) (*Val
 // deadline. res keeps ValidationRunning unless a terminal state is read. A
 // state read that a retry cannot change (not found, or a 4xx other than 408
 // and 429) ends the poll and is kept in res.ValidationReadError; other read
-// errors are retried at the next interval.
-func (ac *AlkiraClient) awaitValidation(ctx context.Context, res *WriteResult) {
+// errors are retried at the next interval. body is the request body of the
+// write: the state can repeat its secrets, so DEBUG logs hide them.
+func (ac *AlkiraClient) awaitValidation(ctx context.Context, res *WriteResult, body []byte) {
 	res.ValidationState = ValidationRunning
+	ctx = withSubmittedSecrets(ctx, body)
 	for waited := validationPollInterval; waited <= validationPollBudget; waited += validationPollInterval {
 		if deadline, ok := ctx.Deadline(); ok && deadline.Sub(clockNow()) <= validationPollInterval+validationGetAllowance {
 			return
@@ -105,7 +107,7 @@ func (ac *AlkiraClient) awaitValidation(ctx context.Context, res *WriteResult) {
 				res.ValidationReadError = err
 				return
 			}
-			logf("DEBUG", "validation state %s: %v", res.ValidationStateID, err)
+			logf("DEBUG", "validation state %s: %s", res.ValidationStateID, redactBody([]byte(err.Error()), secretsFrom(ctx)...))
 			continue
 		}
 		if vs.State == ValidationSucceeded || vs.State == ValidationFailed {

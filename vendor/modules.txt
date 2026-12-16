@@ -1,4 +1,4 @@
-# github.com/alkiranet/client-go v0.8.4
+# github.com/alkiranet/client-go v0.8.5-0.20261217112726-4814151e91a0
 ## explicit; go 1.25.3
 github.com/alkiranet/client-go/tenant
 # github.com/alpkeskin/gotoon v0.1.0

@@ -365,7 +365,7 @@ func RegisterWrite(srv *server.MCPServer, get handlers.ClientProvider, opts ...h
 		return err
 	}
 	for _, name := range p.WriteFamilies() {
-		if !slices.ContainsFunc(writeFamilies, func(f writeFamily) bool { return f.Name == name }) {
+		if !slices.ContainsFunc(writeFamilies, func(f writeFamily) bool { return f.Name == name }) && !slices.Contains(toolSetFamilies, name) {
 			return fmt.Errorf("unknown write family %q", name)
 		}
 	}
@@ -383,6 +383,10 @@ func RegisterWrite(srv *server.MCPServer, get handlers.ClientProvider, opts ...h
 // readToolSets add read tools defined in their own files, which append to
 // it in init; opts are the options given to Register.
 var readToolSets []func(srv *server.MCPServer, get handlers.ClientProvider, opts []handlers.WriteOption) error
+
+// toolSetFamilies names the WithWriteFamilies entries that select write
+// tool sets rather than write families.
+var toolSetFamilies []string
 
 // writeToolSets add write tools that are not family tools, with the pipeline
 // of RegisterWrite; the files that define them append to it in init.

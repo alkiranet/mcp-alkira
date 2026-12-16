@@ -13,7 +13,7 @@ var ConnectorVmwareSdwan = handlers.WriteFamily[ak.ConnectorVmwareSdwanConfig]{
 	Implicit:   sdwanImplicit,
 	// lastEnabled moves without a user edit.
 	Volatile: []string{"lastEnabled"},
-	CreateNote: sdwanCreateNote + sdwanVersionNote + " Each instance credentialId names a VMware SD-WAN instance credential holding the activation code; create it in the Alkira portal first, since no tool lists or creates credentials. " +
+	CreateNote: sdwanCreateNote + sdwanVersionNote + " Each instance credentialId names a VMware SD-WAN instance credential holding the activation code; create it first, in the Alkira portal or with credential_create (credential_get_all lists credentials). " +
 		"orchestratorHostAddress is the http or https URL of the orchestrator. vmWareSdWanVRFMappings holds exactly one mapping. tunnelProtocol is IPSEC. " +
 		"allowList is sent only while the tenant feature RELEASE-CONNECTOR-VMWARE-SDWAN-ALLOW-LIST is on.",
 	UpdateNote: sdwanUpdateNote("instances") + " After an instance is provisioned its credentialId and hostName cannot change.",

@@ -14,7 +14,7 @@ var ConnectorAwsVpc = handlers.WriteFamily[ak.ConnectorAwsVpcConfig]{
 	// lastEnabled moves without a user edit.
 	Volatile: []string{"lastEnabled"},
 	CreateNote: "Connector names are unique across every connector type and group, connectors marked for deletion included, and must not start with ALK-. segments holds exactly one segment name. " +
-		"credentialId is the id of a stored AWS credential; create it in the Alkira portal first, since no tool lists or creates credentials. The backend reads the VPC from AWS while it saves, so vpcId and customerRegion must name a VPC that credential can see. " +
+		"credentialId is the id of a stored AWS credential; create it first, in the Alkira portal or with credential_create (credential_get_all lists credentials). The backend reads the VPC from AWS while it saves, so vpcId and customerRegion must name a VPC that credential can see. " +
 		"Without vpcRouting the backend exports the VPC CIDRs and imports the default route into every route table. " +
 		"billingTags is sent only while the tenant feature BILLING-TAGS is on, enabled only while CXP-FAILOVER-REGION is on (the backend stores true otherwise), scaleGroupId only while SCALE-GROUPS-FOR-CLOUD-CONNECTORS is on.",
 	UpdateNote: "Refused with no request while the connector is FAILED, SCHEDULED or IN_PROGRESS, or while the network is FAILED and the connector was provisioned before. An id of another connector type is refused. " +

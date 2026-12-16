@@ -212,7 +212,7 @@ func TestErrorResult_Texts(t *testing.T) {
 
 	// A family without a uniqueness key gets no lookup text on a lost create.
 	oe := &ak.OutcomeError{Method: "POST", Outcome: ak.OutcomeUnknown, Err: errors.New("EOF")}
-	r = refusalOf(t, w.outcomeResult(oe, ""))
+	r = refusalOf(t, w.outcomeResult(oe, "", redaction{}))
 	if r.Code != "outcome_unknown" || strings.Contains(r.Text, "lookup") || !strings.HasPrefix(r.Text, "Create of thing: outcome unknown") {
 		t.Errorf("no uniqueness key: %+v", r)
 	}

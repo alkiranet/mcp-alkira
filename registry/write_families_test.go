@@ -41,11 +41,30 @@ type familySpec struct {
 	readOnly []string
 	// updateGets is the number of GETs of the family path an update sends; 1 when zero.
 	updateGets int
+	// keepsDescription marks a family whose backend keeps the stored
+	// description on update, so its update refuses a description patch;
+	// TestFamilies_UpdateMerge skips it and the family covers the merge in its own test.
+	keepsDescription bool
 
 	creates  []createCase        // TestFamilies_CreateRequestShape
 	invalid  map[string]toolCase // TestFamilies_InvalidArgumentsSendNothing; a zero case drops a shared one
 	inUse    []inUseCase         // TestFamilies_DeleteInUse
 	previews []previewCase       // TestFamilies_DeletePreview
+
+	// twoStepCreate: the family's create returns a preview first and sends
+	// the create on the call with its confirmCode.
+	twoStepCreate bool
+}
+
+// createCall calls the family's create tool with body, through the preview
+// when the create takes two steps.
+func (s familySpec) createCall(t *testing.T, e *writeEnv, body map[string]any) writeResult {
+	t.Helper()
+	args := map[string]any{"body": body}
+	if s.twoStepCreate {
+		args["confirmCode"] = previewCode(t, e.call(s.name+"_create", args))
+	}
+	return e.call(s.name+"_create", args)
 }
 
 // createCase is a create body and the POST body it must send with flags on.
@@ -213,6 +232,7 @@ func newFamilyEnv(t *testing.T, s familySpec) *writeEnv {
 	t.Helper()
 	e := &writeEnv{t: t, portal: newWritePortal(t, s.coll), now: time.Date(2026, 11, 17, 12, 0, 0, 0, time.UTC), key: confirm.RandomKey()}
 	e.portal.path, e.portal.notFound, e.portal.flags, e.portal.serviceType = s.path, &s.notFound, s.flags, s.service
+	e.portal.unpaged = s.f.Descriptor.Paging == ak.PagingUnpaged
 	e.serve = func() *server.MCPServer {
 		srv := server.NewMCPServer("mcp-alkira", "test")
 		s.f.register(srv, providerFor(e.portal.client()), e.p)
@@ -254,7 +274,7 @@ func TestFamilies_CreateRequestShape(t *testing.T) {
 			t.Run(fmt.Sprintf("%s-%d", s.name, i), func(t *testing.T) {
 				s.flags = c.flags
 				e := newFamilyEnv(t, s)
-				r := e.call(s.name+"_create", map[string]any{"body": c.body})
+				r := s.createCall(t, e, c.body)
 				mustOK(t, r)
 				if !strings.Contains(r.Text, "with id 101.") {
 					t.Fatalf("text = %s", r.Text)
@@ -369,6 +389,9 @@ func TestFamilies_InvalidArgumentsSendNothing(t *testing.T) {
 // MA-W4, MA-W38, MA-W30: a one-field patch resends the stored body with the change, read-only fields left out.
 func TestFamilies_UpdateMerge(t *testing.T) {
 	for _, s := range familySpecs {
+		if s.keepsDescription {
+			continue
+		}
 		t.Run(s.name, func(t *testing.T) {
 			e := newFamilyEnv(t, s)
 			s.put(e, 7, s.stored())
@@ -543,17 +566,50 @@ func TestFamilies_DeleteInUse(t *testing.T) {
 	}
 }
 
+// duplicateNamesAllowed lists the families without a duplicate guard.
+var duplicateNamesAllowed = map[string]string{
+	"health_probe": "TPS does not check probe names (ProbeEntity.java:40-42)",
+}
+
+// Every family has a duplicate guard unless duplicateNamesAllowed says why not.
+func TestFamilies_DuplicateGuardDeclared(t *testing.T) {
+	for _, f := range writeFamilies {
+		none := f.Descriptor.Uniqueness.Scope == ak.ScopeNone
+		if reason := duplicateNamesAllowed[f.Name]; none != (reason != "") {
+			t.Errorf("%s: no duplicate guard %v, listed reason %q", f.Name, none, reason)
+		}
+	}
+}
+
 // MA-W11: the duplicate guard pages the family list (hit on page 2) and sends
-// no POST. A connector family's guard reads GET /connectors and the groups
-// instead, and a service family's GET /services; their own tests cover them.
+// no POST. A connector family's guard reads GET /connectors instead, and a
+// service family's GET /services.
 func TestFamilies_DuplicateGuard(t *testing.T) {
 	for _, s := range familySpecs {
-		if s.connector != "" || s.service != "" {
-			continue
-		}
 		t.Run(s.name, func(t *testing.T) {
 			e := newFamilyEnv(t, s)
 			key := s.nameField()
+			if s.connector != "" || s.service != "" {
+				taken := map[string]any{"id": 31, "name": "n120", "type": "OTHER", "state": "SUCCESS"}
+				e.portal.put(31, map[string]any{"name": "n120"})
+				want := `connector named "n120" already exists (id 31)`
+				if s.connector != "" {
+					e.portal.connectors = []map[string]any{taken}
+				} else {
+					e.portal.objects = map[int]map[string]any{}
+					e.portal.otherServices = []map[string]any{taken}
+					want = `a service named "n120" already exists (id 31`
+				}
+				body := s.createBody("n120")
+				if s.create == nil && len(s.creates) > 0 {
+					body = withFields(s.creates[0].body, map[string]any{key: "n120"})
+				}
+				mustRefuse(t, s.createCall(t, e, body), "duplicate", want)
+				if e.portal.count("POST") != 0 {
+					t.Fatal("POST sent")
+				}
+				return
+			}
 			for i := 1; i <= 130; i++ {
 				o := s.stored()
 				o[key] = fmt.Sprintf("n%03d", i)
@@ -563,7 +619,7 @@ func TestFamilies_DuplicateGuard(t *testing.T) {
 			if key != "name" {
 				want = fmt.Sprintf(`%s with %s "n120" already exists (id 120).`, handlers.Article(s.nounText()), key)
 			}
-			mustRefuse(t, e.call(s.name+"_create", map[string]any{"body": s.createBody("n120")}), "duplicate", want)
+			mustRefuse(t, s.createCall(t, e, s.createBody("n120")), "duplicate", want)
 			if e.portal.count("POST") != 0 {
 				t.Fatal("POST sent")
 			}
@@ -575,6 +631,12 @@ func TestFamilies_DuplicateGuard(t *testing.T) {
 				if strings.Contains(r.Query, "name=") {
 					t.Fatalf("guard sent ?name=: %+v", r)
 				}
+			}
+			if e.portal.unpaged {
+				if len(queries) != 1 {
+					t.Fatalf("guard reads of an unpaged list = %v", queries)
+				}
+				return
 			}
 			if len(queries) != 2 || queries[1] != "limit=100&offset=100&paginated=true" {
 				t.Fatalf("guard reads = %v", queries)
@@ -725,7 +787,7 @@ func TestBillingTag_NotEnabled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	code, _ := e.signer().Issue(e.portal.client().URI+"#7", "billing_tag", "7", state)
+	code, _ := e.signer().Issue(tenantID(e.portal.client()), "billing_tag", "7", state)
 	mustRefuse(t, e.call("billing_tag_delete", map[string]any{"id": "7", "confirmCode": code}), "not_enabled", "BILLING-VIEW is off")
 	for _, r := range e.portal.requests() {
 		if r.Method != "GET" {
@@ -762,7 +824,7 @@ func TestGroup_ImplicitRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	code, _ := e.signer().Issue(e.portal.client().URI+"#7", "group", "7", state)
+	code, _ := e.signer().Issue(tenantID(e.portal.client()), "group", "7", state)
 	mustRefuse(t, e.call("group_delete", map[string]any{"id": "7", "confirmCode": code}), "family_mismatch", want)
 	if n := e.portal.count("PUT") + e.portal.count("DELETE"); n != 0 {
 		t.Fatalf("%d writes sent", n)
