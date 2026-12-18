@@ -86,10 +86,14 @@ func Tools[T any](g schemagen.Generator, f handlers.WriteFamily[T]) []mcp.Tool {
 		createProps["confirmCode"] = map[string]any{"type": "string", "description": "Code from the preview of this create, sent with the same body."}
 		twoStep = " " + handlers.CreateConfirmNote
 	}
+	createAnn := tools.CreateAnnotations
+	if f.CreateDestructive {
+		createAnn = tools.DestructiveCreateAnnotations
+	}
 	create := tool(f.Name+"_create",
 		fmt.Sprintf("Create %s.%s%s%s%s%s%s",
 			handlers.Article(f.Noun), twoStep, unset, unique, provision, note(f.CreateNote), dataNotInstructions),
-		createProps, []string{"body"}, tools.CreateAnnotations)
+		createProps, []string{"body"}, createAnn)
 
 	patch := g.PatchObject(rules)
 	describeRefs(patch)

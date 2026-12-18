@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"strings"
 )
 
 // LumenIntelligentGatewayFlag gates the Lumen Intelligent Gateway and its
@@ -118,6 +119,159 @@ func (ac *AlkiraClient) LumenOnRampRegions(cxp, offset, limit string) (string, e
 func (ac *AlkiraClient) LumenLoopbackSubnets() (string, error) {
 	data, err := ac.Get(ac.URI + "/loopbacksubnets?type=LUMEN_INTELLIGENT_GATEWAY_LOOPBACK")
 	return string(data), err
+}
+
+// LumenDefaultBillingAccount returns the tenant's default Lumen billing
+// account number, "" when none is set: the account a gateway create without
+// billingAccountNumber bills to (LumenIntelligentGatewayServiceImpl.java:272-280).
+// It reads the tenant id from GET /tenantnetworks/{id} and the preference
+// from GET /tenants/{tenantId}/preferences, as the portal gateway form does
+// (karrawa views/multiCloudGateways/AddMultiCloudGateway.js:45-63).
+func (ac *AlkiraClient) LumenDefaultBillingAccount(ctx context.Context) (string, error) {
+	raw, err := ac.doGet(ctx, ac.URI+"/tenantnetworks/"+pathSegment(ac.TenantNetworkId))
+	if err != nil {
+		return "", err
+	}
+	var tn struct {
+		TenantID json.Number `json:"tenantId"`
+	}
+	if err := json.Unmarshal(raw, &tn); err != nil || tn.TenantID == "" {
+		return "", fmt.Errorf("tenant network %s: no tenantId in the response", ac.TenantNetworkId)
+	}
+	raw, err = ac.doGet(ctx, ac.URI+"/tenants/"+pathSegment(tn.TenantID.String())+"/preferences")
+	if err != nil {
+		return "", err
+	}
+	var pref struct {
+		BAN *string `json:"lumenDefaultBillingAccountNumber"`
+	}
+	if err := json.Unmarshal(raw, &pref); err != nil {
+		return "", fmt.Errorf("tenant preferences: %w", err)
+	}
+	if pref.BAN == nil {
+		return "", nil
+	}
+	return strings.TrimSpace(*pref.BAN), nil
+}
+
+// LumenIntelligentGatewayConfig is the write model of a Lumen Intelligent
+// Gateway (TPS model/lumenintelligentgateway/LumenIntelligentGateway.java).
+// A create orders the gateway from Lumen at once under the billing account
+// (LumenIntelligentGatewayServiceImpl.java:267-336); an update and a delete
+// call Lumen at once too (:400-402, :580-581). Nothing is staged for provisioning.
+// The portal sends name, tier, description and, on create only,
+// billingAccountNumber (karrawa views/multiCloudGateways/AddMultiCloudGateway.js:122-129).
+type LumenIntelligentGatewayConfig struct {
+	ID json.Number `json:"id,omitempty" ak:"readonly"`
+	// Name cannot change after create (LumenIntelligentGatewayServiceImpl.java:342-344).
+	Name string `json:"name" ak:"required,immutable,maxlen=32,trimmed,src=LumenIntelligentGateway.java:50-54"`
+	// Tier bounds the bandwidth of the gateway's connectors; a lower tier is
+	// refused while they use more (LumenIntelligentGatewayServiceImpl.java:382-393).
+	Tier        string  `json:"tier" ak:"required,enum=10GBPS|50GBPS|UNLIMITED,src=LumenIntelligentGateway.java:57-61"`
+	Description *string `json:"description,omitempty" ak:"maxlen=500,src=LumenIntelligentGateway.java:63-64"`
+	// BillingAccountNumber is the Lumen billing account the gateway bills
+	// to. Left out, the tenant's default Lumen billing account applies; the
+	// backend refuses an account that is not the tenant's, and any change
+	// after create (LumenIntelligentGatewayServiceImpl.java:272-282, :346-352).
+	BillingAccountNumber *string `json:"billingAccountNumber,omitempty" ak:"immutable"`
+
+	NativeID     string  `json:"nativeId,omitempty" ak:"readonly"`
+	State        string  `json:"state,omitempty" ak:"readonly"`
+	External     *bool   `json:"external,omitempty" ak:"readonly"`
+	ConnectorIDs []int64 `json:"connectorIds,omitempty" ak:"readonly"`
+}
+
+var lumenGatewayName = regexp.MustCompile(`^[A-Za-z0-9_' -]{1,32}$`)
+
+// checkLumenIntelligentGateway mirrors the name pattern of
+// LumenIntelligentGateway.java:50-54, which no charset= covers.
+func checkLumenIntelligentGateway(m map[string]any) error {
+	if name, _ := m["name"].(string); !lumenGatewayName.MatchString(name) {
+		return errors.New("name must be 1 to 32 of the characters A-Z a-z 0-9 _ ' - and space")
+	}
+	return nil
+}
+
+// lumenIntelligentGatewayDescriptor: GET, PUT and DELETE answer a missing id
+// with 404 (LumenIntelligentGatewayServiceImpl.java:259-264); tier
+// identifies the family. The gateway is not provisioned: its writes call
+// Lumen at once and the delete leaves the row in state DELETING until
+// Lumen finishes (LumenIntelligentGatewayTranslator.toModel). Names are
+// unique in Lumen (NAME_IN_USE, :314-317), so the create guard reads the
+// collection. The create places a billable order and is sent once
+// (CreateOnce): on a Lumen timeout TPS keeps the row PENDING and polls Lumen
+// (:302-309), so a row found after a lost response does not prove the order.
+// A delete is refused while a connector or a Lumen interface uses the
+// gateway (:480-486, :550-553) and for a gateway created in Lumen Connect
+// (:475-478).
+var lumenIntelligentGatewayDescriptor = Descriptor{
+	Collection: "lumen-intelligent-gateways",
+	FamilyType: FamilyCheck{Field: "tier"},
+	InUse: []Signature{
+		{Status: 400, Code: "AK000002", Message: "is still in use"},
+	},
+	Duplicate: []Signature{
+		{Status: 400, Code: "AK000002", Message: "already exists"},
+	},
+	DocState:   DocStatePlainGet,
+	Uniqueness: Uniqueness{Key: "name", Scope: ScopeCollection},
+	Service:    ServiceTPS,
+	CreateOnce: true,
+	CrossCheck: checkLumenIntelligentGateway,
+	Flags: []FlagRule{
+		{Flag: LumenIntelligentGatewayFlag, Effect: FlagTypeAvailable, UISource: "src/_core/constants/featureFlags.js:75-76"},
+	},
+}
+
+// LumenIntelligentGatewayDescriptor returns the Lumen Intelligent Gateway write descriptor.
+func LumenIntelligentGatewayDescriptor() Descriptor { return lumenIntelligentGatewayDescriptor.clone() }
+
+// CreateLumenIntelligentGateway orders a Lumen Intelligent Gateway. The POST
+// is sent at most once; a lost response returns an *OutcomeError with
+// OutcomeUnknown.
+func (ac *AlkiraClient) CreateLumenIntelligentGateway(ctx context.Context, g *LumenIntelligentGatewayConfig) (*LumenIntelligentGatewayConfig, *WriteResult, error) {
+	core, err := NewCore[LumenIntelligentGatewayConfig](ac, lumenIntelligentGatewayDescriptor)
+	if err != nil {
+		return nil, nil, err
+	}
+	return core.Create(ctx, g, WriteOptions{})
+}
+
+// GetLumenIntelligentGateway reads one Lumen Intelligent Gateway and its raw body.
+func (ac *AlkiraClient) GetLumenIntelligentGateway(ctx context.Context, id string) (*LumenIntelligentGatewayConfig, []byte, error) {
+	core, err := NewCore[LumenIntelligentGatewayConfig](ac, lumenIntelligentGatewayDescriptor)
+	if err != nil {
+		return nil, nil, err
+	}
+	return core.Get(ctx, id)
+}
+
+// UpdateLumenIntelligentGateway applies a merge patch to a Lumen Intelligent
+// Gateway; the backend sends a tier or description change to Lumen at once.
+func (ac *AlkiraClient) UpdateLumenIntelligentGateway(ctx context.Context, id string, patch json.RawMessage) (*LumenIntelligentGatewayConfig, *WriteResult, error) {
+	core, err := NewCore[LumenIntelligentGatewayConfig](ac, lumenIntelligentGatewayDescriptor)
+	if err != nil {
+		return nil, nil, err
+	}
+	return core.Update(ctx, id, patch, ListEdits{})
+}
+
+// DeleteLumenIntelligentGateway asks Lumen to delete a Lumen Intelligent Gateway.
+func (ac *AlkiraClient) DeleteLumenIntelligentGateway(ctx context.Context, id string) (*WriteResult, error) {
+	core, err := NewCore[LumenIntelligentGatewayConfig](ac, lumenIntelligentGatewayDescriptor)
+	if err != nil {
+		return nil, err
+	}
+	return core.Delete(ctx, id)
+}
+
+// ListLumenIntelligentGatewayPaged reads every Lumen Intelligent Gateway through paged reads.
+func (ac *AlkiraClient) ListLumenIntelligentGatewayPaged(ctx context.Context) ([]LumenIntelligentGatewayConfig, error) {
+	core, err := NewCore[LumenIntelligentGatewayConfig](ac, lumenIntelligentGatewayDescriptor)
+	if err != nil {
+		return nil, err
+	}
+	return core.ListPaged(ctx)
 }
 
 // ConnectorLumenIntelligentGatewayConfig is the write model of a Lumen
