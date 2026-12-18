@@ -39,6 +39,14 @@ type WriteFamily[T any] struct {
 	ImplicitNote func(name string, raw []byte) string
 	// ProvisionNote, when set, replaces the provision effect line of the delete preview.
 	ProvisionNote string
+	// DeleteNow, when set, says what the delete does at once, in the delete
+	// preview and the tool description, for a family no provision applies to
+	// whose delete does not always remove the object at once.
+	DeleteNow string
+	// AtOnce, when set, returns the sentence of a write result of a family no
+	// provision applies to: InternalWrite or LiveWrite. verb is create, update
+	// or delete; stored is the object before the write, nil on a create.
+	AtOnce func(verb string, stored []byte) string
 	// Volatile lists top-level GET fields that change without a user edit; the
 	// delete state hash leaves them out.
 	Volatile []string
@@ -51,6 +59,10 @@ type WriteFamily[T any] struct {
 	// raw lists as using it; "" when it lists none. Nil means the stored
 	// object does not show its users.
 	InUse func(raw []byte) string
+	// InUseRead, when set, names for the delete preview the objects that use
+	// the stored object id, read from other collections; "" when none. It
+	// runs when InUse names none; a read error leaves the general in-use line.
+	InUseRead func(ctx context.Context, client *ak.AlkiraClient, id string) (string, error)
 	// SecretOnCreate lists dot-separated JSON paths of write-only fields
 	// that this family's create does not take either (D7): they stay
 	// secret, so no schema names them and a create that sets one is refused.
@@ -60,6 +72,23 @@ type WriteFamily[T any] struct {
 	// object after the lock is taken; an error refuses the update with code
 	// update_refused and its text, and nothing is sent.
 	UpdateCheck func(patch []byte) func(stored []byte) error
+	// UUIDID marks a family whose ids are UUIDs; other families take ids
+	// of digits.
+	UUIDID bool
+	// CreateConfirm, when set, makes create a two-step call as delete is:
+	// the first call sends no write and returns a preview with a
+	// confirmation code, the second sends the create.
+	CreateConfirm *CreateConfirm
+	// UpdateConfirm, when set, gives the update tool a confirmCode argument.
+	// It returns the preview lines of a patch that acts outside Alkira at
+	// once on the stored object, or nil when the patch is sent in one call.
+	// An error refuses the update with code update_refused and nothing is
+	// sent. With a code, the update is sent only if the object and the patch
+	// are those of the preview.
+	UpdateConfirm func(patch, stored []byte) ([]string, error)
+	// URLKeys lists the JSON keys of URLs whose userinfo password every
+	// output masks (URLPasswordMask); writes send the URL whole.
+	URLKeys []string
 }
 
 // Rules returns the field rules of T with SecretOnCreate applied.
@@ -260,12 +289,19 @@ func WriteCreate[T any](p *WritePipeline, f WriteFamily[T]) func(*ak.AlkiraClien
 	w := newWriteCall(p, f)
 	return func(client *ak.AlkiraClient) ToolHandler {
 		return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			args, res := toolArgs(req, []string{"body"}, []string{"body"})
+			allowed := []string{"body"}
+			if w.f.CreateConfirm != nil {
+				allowed = append(allowed, "confirmCode")
+			}
+			args, res := toolArgs(req, allowed, []string{"body"})
 			if res != nil {
 				return res, nil
 			}
 			raw, _ := json.Marshal(args["body"])
 			if err := w.p.schema.Validate(w.rules, raw, schemagen.Create); err != nil {
+				return invalidArgs(err), nil
+			}
+			if err := refuseMaskedURL(args["body"], w.f.URLKeys); err != nil {
 				return invalidArgs(err), nil
 			}
 			var obj T
@@ -275,6 +311,10 @@ func WriteCreate[T any](p *WritePipeline, f WriteFamily[T]) func(*ak.AlkiraClien
 			core, err := w.core(client)
 			if err != nil {
 				return mcp.NewToolResultError(err.Error()), nil
+			}
+			code, res := w.createCode(ctx, client, args, raw)
+			if res != nil {
+				return res, nil
 			}
 			var done func()
 			if key := fieldOf(raw, w.f.Descriptor.Uniqueness.Key); w.f.Descriptor.Uniqueness.Key != "" && key != "" {
@@ -286,14 +326,20 @@ func WriteCreate[T any](p *WritePipeline, f WriteFamily[T]) func(*ak.AlkiraClien
 			}
 			defer done()
 
+			if w.f.CreateConfirm != nil {
+				// Checked again under the lock: the code can expire while waiting for it.
+				if res := w.checkCreateCode(client, code, raw); res != nil {
+					return res, nil
+				}
+			}
 			created, wr, err := core.Create(ctx, &obj, ak.WriteOptions{})
 			name := w.nameOf(raw)
 			var oe *ak.OutcomeError
 			if errors.As(err, &oe) {
-				return w.outcomeResult(oe, fieldOf(raw, w.f.Descriptor.Uniqueness.Key)), nil
+				return w.checkSystem(w.outcomeResult(oe, fieldOf(raw, w.f.Descriptor.Uniqueness.Key), w.redaction(raw, sent(obj))), err), nil
 			}
 			if err != nil {
-				return w.errorResult("create", "", fieldOf(raw, w.f.Descriptor.Uniqueness.Key), err, w.redaction(raw, sent(obj))), nil
+				return w.checkSystem(w.errorResult("create", "", fieldOf(raw, w.f.Descriptor.Uniqueness.Key), err, w.redaction(raw, sent(obj))), err), nil
 			}
 			var out strings.Builder
 			if wr.ValidationState == ak.ValidationFailed {
@@ -305,9 +351,7 @@ func WriteCreate[T any](p *WritePipeline, f WriteFamily[T]) func(*ak.AlkiraClien
 				w.validationFailed(&out, fmt.Sprintf("Saved %s%s as id %s", w.f.Noun, quoted(name), orUnknown(id)), wr, sent(obj))
 			} else {
 				fmt.Fprintf(&out, "Created %s%s with id %s.", w.f.Noun, quoted(name), orUnknown(wr.ID))
-				if w.f.Descriptor.Provisionable {
-					out.WriteString(" " + PendingCreate)
-				}
+				out.WriteString(w.effect(PendingCreate, "create", nil))
 				out.WriteString("\n")
 			}
 			validationRunning(&out, wr)
@@ -323,11 +367,19 @@ func WriteUpdate[T any](p *WritePipeline, f WriteFamily[T]) func(*ak.AlkiraClien
 	w := newWriteCall(p, f)
 	return func(client *ak.AlkiraClient) ToolHandler {
 		return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			args, res := toolArgs(req, []string{"id", "patch", "add", "remove"}, []string{"id"})
+			allowed := []string{"id", "patch", "add", "remove"}
+			if w.f.UpdateConfirm != nil {
+				allowed = append(allowed, "confirmCode")
+			}
+			args, res := toolArgs(req, allowed, []string{"id"})
 			if res != nil {
 				return res, nil
 			}
-			id, res := idArg(args)
+			id, res := idArg(args, w.f.UUIDID)
+			if res != nil {
+				return res, nil
+			}
+			code, res := confirmCodeArg(args)
 			if res != nil {
 				return res, nil
 			}
@@ -338,6 +390,9 @@ func WriteUpdate[T any](p *WritePipeline, f WriteFamily[T]) func(*ak.AlkiraClien
 			if args["patch"] != nil {
 				patch, _ = json.Marshal(args["patch"])
 				if err := w.p.schema.Validate(w.rules, patch, schemagen.Patch); err != nil {
+					return invalidArgs(err), nil
+				}
+				if err := refuseMaskedURL(args["patch"], w.f.URLKeys); err != nil {
 					return invalidArgs(err), nil
 				}
 			}
@@ -353,41 +408,62 @@ func WriteUpdate[T any](p *WritePipeline, f WriteFamily[T]) func(*ak.AlkiraClien
 			if err != nil {
 				return mcp.NewToolResultError(err.Error()), nil
 			}
+			confirmed := w.f.UpdateConfirm != nil && (patch != nil || code != "")
+			if code != "" {
+				if w.p.confirm == nil {
+					return w.updateUnconfirmable(), nil
+				}
+				if err := w.p.confirm.CheckSignature(code, tenantOf(client), w.updateTool(), id); err != nil {
+					return w.updateConfirmRefusal(err, id), nil
+				}
+			}
 			ctx, done, err := w.lockedWrite(ctx, client, "id\x00"+id)
 			if err != nil {
 				return w.errorResult("update", id, w.nameOf(patch), err, redaction{}), nil
 			}
 			defer done()
 
+			var check func(stored []byte) error
 			if w.f.UpdateCheck != nil && patch != nil {
-				if check := w.f.UpdateCheck(patch); check != nil {
-					_, stored, err := core.Get(ctx, id)
-					if err != nil {
-						return w.errorResult("update", id, w.nameOf(patch), err, redaction{}), nil
+				check = w.f.UpdateCheck(patch)
+			}
+			var opts ak.UpdateOptions
+			if confirmed {
+				// The confirmation step runs on the core's own pre-GET body, so
+				// the PUT goes out only for the object the preview showed, and
+				// only a patch that passes every other check gets a preview.
+				opts.Check = func(stored []byte) error {
+					if check != nil {
+						if err := check(stored); err != nil {
+							return resultError{refuse("update_refused", err.Error())}
+						}
 					}
-					if err := check(stored); err != nil {
-						return refuse("update_refused", err.Error()), nil
+					if res := w.updateConfirm(tenantOf(client), id, code, patch, stored); res != nil {
+						return resultError{res}
 					}
+					return nil
+				}
+			} else if check != nil {
+				_, stored, err := core.Get(ctx, id)
+				if err != nil {
+					return w.errorResult("update", id, w.nameOf(patch), err, redaction{}), nil
+				}
+				if err := check(stored); err != nil {
+					return refuse("update_refused", err.Error()), nil
 				}
 			}
-			updated, wr, err := core.Update(ctx, id, patch, edits)
+			updated, wr, err := core.UpdateWith(ctx, id, patch, edits, opts)
+			var re resultError
+			if errors.As(err, &re) {
+				return re.res, nil
+			}
 			var oe *ak.OutcomeError
 			if errors.As(err, &oe) {
-				return w.outcomeResult(oe, w.nameOf(patch)), nil
+				return w.outcomeResult(oe, w.nameOf(patch), w.redaction(patch)), nil
 			}
 			if err != nil {
 				res := w.errorResult("update", id, w.nameOf(patch), err, w.updateRedaction(ctx, core, id, patch, err))
-				if note := w.danglingRef(ctx, client, core, id, patch, err); note != "" && len(res.Content) > 0 {
-					if tc, ok := res.Content[0].(mcp.TextContent); ok {
-						tc.Text += " " + note
-						res.Content[0] = tc
-					}
-					if rf, ok := res.Meta["refusal"].(Refusal); ok {
-						rf.Text += " " + note
-						res.Meta["refusal"] = rf
-					}
-				}
-				return res, nil
+				return addNote(res, w.danglingRef(ctx, client, core, id, patch, err)), nil
 			}
 			var out strings.Builder
 			switch {
@@ -399,9 +475,7 @@ func WriteUpdate[T any](p *WritePipeline, f WriteFamily[T]) func(*ak.AlkiraClien
 				w.validationFailed(&out, fmt.Sprintf("Saved the update of %s id %s", w.f.Noun, id), wr, patch)
 			default:
 				fmt.Fprintf(&out, "Updated %s%s (id %s).", w.f.Noun, quoted(w.nameOf(wr.Body)), id)
-				if w.f.Descriptor.Provisionable {
-					out.WriteString(" " + PendingChange)
-				}
+				out.WriteString(w.effect(PendingChange, "update", wr.Previous))
 				out.WriteString("\n")
 			}
 			validationRunning(&out, wr)
@@ -439,13 +513,13 @@ func WriteDelete[T any](p *WritePipeline, f WriteFamily[T]) func(*ak.AlkiraClien
 			if res != nil {
 				return res, nil
 			}
-			id, res := idArg(args)
+			id, res := idArg(args, w.f.UUIDID)
 			if res != nil {
 				return res, nil
 			}
-			code, isString := args["confirmCode"].(string)
-			if _, set := args["confirmCode"]; set && (!isString || code == "") {
-				return invalidArgs(errors.New("confirmCode must be a non-empty string")), nil
+			code, res := confirmCodeArg(args)
+			if res != nil {
+				return res, nil
 			}
 			if w.p.confirm == nil {
 				return refuse(RefusalConfirmUnavailable, "Deletes are unavailable: no confirmation key is configured, so no confirmation code can be issued or checked; nothing was sent."), nil
@@ -461,7 +535,7 @@ func WriteDelete[T any](p *WritePipeline, f WriteFamily[T]) func(*ak.AlkiraClien
 				if res := w.typeAvailable(ctx, client); res != nil {
 					return res, nil
 				}
-				return w.preview(ctx, core, tenant, id), nil
+				return w.preview(ctx, client, core, tenant, id), nil
 			}
 			if err := w.p.confirm.CheckSignature(code, tenant, w.f.Name, id); err != nil {
 				return w.confirmRefusal(err, id), nil
@@ -511,6 +585,27 @@ func WriteDelete[T any](p *WritePipeline, f WriteFamily[T]) func(*ak.AlkiraClien
 	}
 }
 
+// addNote appends note to the text and the refusal of res.
+func addNote(res *mcp.CallToolResult, note string) *mcp.CallToolResult {
+	if note == "" || len(res.Content) == 0 {
+		return res
+	}
+	if tc, ok := res.Content[0].(mcp.TextContent); ok {
+		tc.Text += " " + note
+		res.Content[0] = tc
+	}
+	if rf, ok := res.Meta["refusal"].(Refusal); ok {
+		rf.Text += " " + note
+		res.Meta["refusal"] = rf
+	}
+	return res
+}
+
+// resultError carries the tool result of a stopped update out of the update check.
+type resultError struct{ res *mcp.CallToolResult }
+
+func (resultError) Error() string { return "the update was stopped before the PUT" }
+
 // codeError carries a refused confirm code out of the delete check.
 type codeError struct{ err error }
 
@@ -526,33 +621,35 @@ type writeFeatures interface {
 // It reads the flags through WriteFeatures, as the confirmed delete does, so
 // during a failed flag read both use the cached flags of any age.
 func (w writeCall[T]) typeAvailable(ctx context.Context, client writeFeatures) *mcp.CallToolResult {
-	var gate []ak.FlagRule
-	for _, r := range w.f.Descriptor.Flags {
-		if r.Effect == ak.FlagTypeAvailable {
-			gate = append(gate, r)
-		}
-	}
-	if gate == nil {
+	d := w.f.Descriptor
+	if !slices.ContainsFunc(d.Flags, func(r ak.FlagRule) bool { return r.Effect == ak.FlagTypeAvailable }) {
 		return nil
 	}
 	flags, err := client.WriteFeatures(ctx)
 	if err != nil {
 		return w.errorResult(verbPreview, "", "", err, redaction{})
 	}
-	for _, r := range gate {
-		needs := r.Flag
-		if len(r.AnyOf) > 0 {
-			needs += " and one of " + strings.Join(r.AnyOf, ", ")
-		}
-		on := slices.Contains(flags, r.Flag) && (len(r.AnyOf) == 0 || slices.ContainsFunc(r.AnyOf, func(f string) bool { return slices.Contains(flags, f) }))
-		if !on {
-			return w.errorResult("delete", "", "", fmt.Errorf("%s: %w (needs %s)", w.f.Descriptor.Collection, ak.ErrNotEnabled, needs), redaction{})
-		}
+	if needs := missingFeature(d, flags); needs != "" {
+		return w.errorResult("delete", "", "", fmt.Errorf("%s: %w (needs %s)", d.Collection, ak.ErrNotEnabled, needs), redaction{})
 	}
 	return nil
 }
 
-func (w writeCall[T]) preview(ctx context.Context, core *ak.Core[T], tenant, id string) *mcp.CallToolResult {
+// missingFeature returns the tenant features the family of d needs and flags
+// lacks, or "" when the family is available.
+func missingFeature(d ak.Descriptor, flags []string) string {
+	for _, r := range d.Flags {
+		if r.Effect != ak.FlagTypeAvailable {
+			continue
+		}
+		if !r.On(flags) {
+			return r.Needs()
+		}
+	}
+	return ""
+}
+
+func (w writeCall[T]) preview(ctx context.Context, client *ak.AlkiraClient, core *ak.Core[T], tenant, id string) *mcp.CallToolResult {
 	_, raw, err := core.Get(ctx, id)
 	if err != nil {
 		return w.errorResult(verbPreview, id, "", err, redaction{})
@@ -601,12 +698,14 @@ func (w writeCall[T]) preview(ctx context.Context, core *ak.Core[T], tenant, id 
 			fmt.Fprintf(&out, "Also deleted with it: %s.\n", note)
 		}
 	}
-	if w.f.Descriptor.MarkedRowLifecycle && deployed {
+	if w.f.DeleteNow != "" {
+		fmt.Fprintf(&out, "The delete now: %s\n", w.f.DeleteNow)
+	} else if w.f.Descriptor.MarkedRowLifecycle && deployed {
 		out.WriteString("The delete now: marks it for deletion; it keeps carrying traffic, with its name and references, until the deletion is provisioned from the Alkira portal.\n")
 	} else {
 		out.WriteString("The delete now: removes it at once.\n")
 	}
-	if users := w.inUse(raw); users != "" {
+	if users := w.inUse(ctx, client, id, raw); users != "" {
 		fmt.Fprintf(&out, "In use by: %s. The backend refuses this delete while they use it; nothing is deleted then.\n", users)
 	} else {
 		out.WriteString("In use: the backend checks some uses, not necessarily all, only when the delete is confirmed (see the tool description); a use it checks refuses the delete, and nothing is deleted.\n")
@@ -631,11 +730,42 @@ func (w writeCall[T]) preview(ctx context.Context, core *ak.Core[T], tenant, id 
 	return mcp.NewToolResultText(out.String())
 }
 
+// internalWrite is the result sentence of a write applied inside Alkira.
+const internalWrite = "It was applied at once inside Alkira, with no provision step."
+
+// InternalWrite is the WriteFamily.AtOnce of a family whose writes stay
+// inside Alkira.
+func InternalWrite(string, []byte) string { return internalWrite }
+
+// LiveWrite returns the WriteFamily.AtOnce of a family whose writes act in
+// an external system.
+func LiveWrite(system string) func(string, []byte) string {
+	return func(string, []byte) string {
+		return "It took effect in " + system + " at once, with no provision step."
+	}
+}
+
+// effect is what a write result adds about the network: pending for a
+// provisioned family, AtOnce for another.
+func (w writeCall[T]) effect(pending, verb string, stored []byte) string {
+	if w.f.Descriptor.Provisionable {
+		return " " + pending
+	}
+	return w.atOnce(verb, stored)
+}
+
+func (w writeCall[T]) atOnce(verb string, stored []byte) string {
+	if w.f.AtOnce == nil {
+		return ""
+	}
+	return " " + w.f.AtOnce(verb, stored)
+}
+
 // deletedPending is what a delete result adds about the network: a removed
 // object that was deployed stays on it until the deletion is provisioned.
 func (w writeCall[T]) deletedPending(raw []byte) string {
 	if !w.f.Descriptor.Provisionable {
-		return ""
+		return w.atOnce("delete", raw)
 	}
 	if !slices.ContainsFunc(w.rules, func(r ak.FieldRule) bool { return r.Name == "state" }) {
 		return " If it was deployed, it stays on the network until the deletion is provisioned from the Alkira portal."
@@ -646,12 +776,22 @@ func (w writeCall[T]) deletedPending(raw []byte) string {
 	return ""
 }
 
-// inUse names the users the stored object lists, or "".
-func (w writeCall[T]) inUse(raw []byte) string {
-	if w.f.InUse == nil {
+// inUse names the users the stored object lists, or the users InUseRead
+// finds, or "".
+func (w writeCall[T]) inUse(ctx context.Context, client *ak.AlkiraClient, id string, raw []byte) string {
+	if w.f.InUse != nil {
+		if users := w.f.InUse(raw); users != "" {
+			return users
+		}
+	}
+	if w.f.InUseRead == nil {
 		return ""
 	}
-	return w.f.InUse(raw)
+	users, err := w.f.InUseRead(ctx, client, id)
+	if err != nil {
+		return ""
+	}
+	return users
 }
 
 // marksRow reports whether a delete leaves a marked row until the next provision.
@@ -712,6 +852,7 @@ func (w writeCall[T]) render(raw []byte) string {
 		return "(no object body)\n"
 	}
 	v = mask(w.rules, v)
+	maskURLKeys(v, lowerSet(w.f.URLKeys))
 	b, _ := json.MarshalIndent(v, "", "  ")
 	return string(b) + "\n"
 }
@@ -962,7 +1103,7 @@ func (w writeCall[T]) errorResult(verb, id, name string, err error, r redaction)
 	}
 	switch {
 	case errors.As(err, &oe):
-		return w.outcomeResult(oe, name)
+		return w.outcomeResult(oe, name, r)
 	case errors.Is(err, ak.ErrValidationPending):
 		check := " Validation still running for this object." + validationStateCheck
 		target := w.f.Noun + quoted(name)
@@ -980,11 +1121,7 @@ func (w writeCall[T]) errorResult(verb, id, name string, err error, r redaction)
 		}
 		return refuse("validation_pending", strings.TrimSpace(check)+ids(ae))
 	case errors.Is(err, ak.ErrNotEnabled):
-		what, flag := w.flagRefusal(err)
-		if strings.Contains(flag, " and one of ") {
-			return refuse("not_enabled", fmt.Sprintf("%s is not enabled for this tenant (it needs the tenant features %s); nothing was sent.", what, flag))
-		}
-		return refuse("not_enabled", fmt.Sprintf("%s is not enabled for this tenant (tenant feature %s is off); nothing was sent.", what, flag))
+		return notEnabled(w.flagRefusal(err))
 	case errors.Is(err, ak.ErrFlagsUnavailable):
 		// No flags could be read and none are cached, so the kill switch is unknown.
 		return refuse("flags_unavailable", capital(ak.ErrFlagsUnavailable.Error())+". Nothing was sent.")
@@ -1074,9 +1211,27 @@ func (w writeCall[T]) timeoutResult(verb, subject string) *mcp.CallToolResult {
 	return refuse("timeout", fmt.Sprintf("The %s of %s timed out after %s before the write was sent; nothing changed. Retry the %s.", verb, subject, w.p.timeout, verb))
 }
 
+// lostText is the write error of a lost response with every secret of r, of
+// the bodies oe carries and of the answer itself masked: a gateway can echo
+// the request, and the backend the stored object.
+func (w writeCall[T]) lostText(oe *ak.OutcomeError, r redaction) string {
+	if oe.Err == nil {
+		return "no response"
+	}
+	r = r.add(w.redaction(oe.Previous, oe.Current))
+	var ae *ak.APIError
+	if errors.As(oe.Err, &ae) {
+		if r.withheld {
+			return fmt.Sprintf("status %d%s", ae.Status, ids(ae))
+		}
+		r = r.add(w.redaction([]byte(ae.Body)))
+	}
+	return r.mask(oe.Err.Error())
+}
+
 // outcomeResult reports a lost response with the flag effects of the
-// request that was sent.
-func (w writeCall[T]) outcomeResult(oe *ak.OutcomeError, name string) *mcp.CallToolResult {
+// request that was sent. r holds the secret values of the request.
+func (w writeCall[T]) outcomeResult(oe *ak.OutcomeError, name string, r redaction) *mcp.CallToolResult {
 	const lost = "the response was lost"
 	key := w.f.Descriptor.Uniqueness.Key
 	object := fmt.Sprintf("%s with %s %q", w.f.Noun, key, name)
@@ -1099,24 +1254,24 @@ func (w writeCall[T]) outcomeResult(oe *ak.OutcomeError, name string) *mcp.CallT
 	}
 	switch oe.Outcome {
 	case ak.OutcomeApplied:
-		return mcp.NewToolResultText(text(fmt.Sprintf("Updated %s id %s: applied (%s; a confirming read shows every change).", w.f.Noun, oe.ID, lost)))
+		return mcp.NewToolResultText(text(fmt.Sprintf("Updated %s id %s: applied (%s; a confirming read shows every change).%s", w.f.Noun, oe.ID, lost, w.atOnce("update", oe.Previous))))
 	case ak.OutcomeMayStillApply:
 		return refuse("may_still_apply", text(fmt.Sprintf("Update of %s id %s may still apply (%s; a confirming read does not show the change yet, and the backend can still commit it). Read it with %s_get_by_id before retrying.", w.f.Noun, oe.ID, lost, w.f.Name)))
 	case ak.OutcomeCreated:
-		return mcp.NewToolResultText(text(fmt.Sprintf("Created %s, id %s (%s; a lookup by %s found the object).", object, oe.ID, lost, key)))
+		return mcp.NewToolResultText(text(fmt.Sprintf("Created %s, id %s (%s; a lookup by %s found the object).%s", object, oe.ID, lost, key, w.atOnce("create", nil))))
 	case ak.OutcomeMayStillBeCreated:
 		return refuse("may_still_be_created", text(fmt.Sprintf("%s may still be created (%s; a lookup by %s found no object yet). List the %ss and look for %s %q before creating it again.", capital(object), lost, key, w.f.Noun, key, name)))
 	case ak.OutcomeDeleted:
-		return mcp.NewToolResultText(text(fmt.Sprintf("Deleted %s id %s (%s; a confirming read finds no object).", w.f.Noun, oe.ID, lost)))
+		return mcp.NewToolResultText(text(fmt.Sprintf("Deleted %s id %s (%s; a confirming read finds no object).%s", w.f.Noun, oe.ID, lost, w.atOnce("delete", oe.Previous))))
 	}
 	if oe.Method == "POST" && (w.f.Descriptor.Uniqueness.Scope == ak.ScopeNone || key == "" || name == "") {
 		// client-go looks a lost create up only by a uniqueness key value.
-		return refuse("outcome_unknown", text(fmt.Sprintf("Create of %s: outcome unknown (%s: %v). List the %ss and check for the new object before creating it again.",
-			w.f.Noun, lost, oe.Err, w.f.Noun)))
+		return refuse("outcome_unknown", text(fmt.Sprintf("Create of %s: outcome unknown (%s: %s). List the %ss and check for the new object before creating it again.",
+			w.f.Noun, lost, w.lostText(oe, r), w.f.Noun)))
 	}
 	if oe.Method == "POST" {
-		return refuse("outcome_unknown", text(fmt.Sprintf("Create of %s: outcome unknown (%s and the lookup by %s did not finish: %v). List the %ss and look for %s %q before creating it again.",
-			object, lost, key, oe.Err, w.f.Noun, key, name)))
+		return refuse("outcome_unknown", text(fmt.Sprintf("Create of %s: outcome unknown (%s and the lookup by %s did not finish: %s). List the %ss and look for %s %q before creating it again.",
+			object, lost, key, w.lostText(oe, r), w.f.Noun, key, name)))
 	}
 	what := "outcome unknown"
 	if oe.Method == "DELETE" {
@@ -1125,7 +1280,7 @@ func (w writeCall[T]) outcomeResult(oe *ak.OutcomeError, name string) *mcp.CallT
 			what += ", a confirming read still finds the object"
 		}
 	}
-	return refuse("outcome_unknown", text(fmt.Sprintf("%s %s: %s (%v). Read it with %s_get_by_id before retrying.", capital(w.f.Noun), oe.ID, what, oe.Err, w.f.Name)))
+	return refuse("outcome_unknown", text(fmt.Sprintf("%s %s: %s (%s). Read it with %s_get_by_id before retrying.", capital(w.f.Noun), oe.ID, what, w.lostText(oe, r), w.f.Name)))
 }
 
 // flagEffects names the flags that changed the request, the fields left out
@@ -1391,6 +1546,17 @@ func listEditArg(args map[string]any, key string, allowed []string) (map[string]
 	return out, nil
 }
 
+// notEnabled refuses a call on what, which needs the tenant feature flag.
+func notEnabled(what, flag string) *mcp.CallToolResult {
+	switch {
+	case strings.HasPrefix(flag, "one of "):
+		return refuse("not_enabled", fmt.Sprintf("%s is not enabled for this tenant (it needs one of the tenant features %s); nothing was sent.", what, strings.TrimPrefix(flag, "one of ")))
+	case strings.Contains(flag, " and one of "):
+		return refuse("not_enabled", fmt.Sprintf("%s is not enabled for this tenant (it needs the tenant features %s); nothing was sent.", what, flag))
+	}
+	return refuse("not_enabled", fmt.Sprintf("%s is not enabled for this tenant (tenant feature %s is off); nothing was sent.", what, flag))
+}
+
 // flagRefusal returns what a flag refusal names (the family, or a field) and
 // the flag, from client-go's "<what>: <error> (needs <flag>)".
 func (w writeCall[T]) flagRefusal(err error) (what, flag string) {
@@ -1474,6 +1640,15 @@ func backendText(ae *ak.APIError, r redaction) string {
 		parts = append(parts, m)
 	}
 	for _, fe := range ae.Errors {
+		name := fe.Field
+		if name == "" {
+			// A class-level validator names its field in the text only.
+			name, _, _ = strings.Cut(fe.Message, " ")
+		}
+		if slices.Contains(r.fields, name) {
+			parts = append(parts, name+": "+fe.Code)
+			continue
+		}
 		if fe.Field == "" {
 			parts = append(parts, fe.Message)
 			continue
@@ -1486,6 +1661,11 @@ func backendText(ae *ak.APIError, r redaction) string {
 // redaction holds the secret values that backend text of one call may echo.
 type redaction struct {
 	values []string
+	// subs maps URLs and URL passwords to their masked forms.
+	subs [][2]string
+	// fields names the fields whose error messages can carry a part of the
+	// value; only their error code is shown.
+	fields []string
 	// withheld reports that the secrets are not all known, so backend text is not shown.
 	withheld bool
 }
@@ -1500,7 +1680,28 @@ func (w writeCall[T]) redaction(bodies ...[]byte) redaction {
 		}
 		if v, err := decodeNumbers(b); err == nil {
 			r.values = secretValues(w.rules, v, r.values)
+			for _, u := range urlValues(v, lowerSet(w.f.URLKeys), nil) {
+				r = r.addURL(u)
+			}
 		}
+	}
+	return r
+}
+
+// addURL adds the substitutions that mask the password of URL u.
+func (r redaction) addURL(u string) redaction {
+	pws := urlPasswordForms(u)
+	if len(pws) == 0 {
+		return r
+	}
+	sub := func(from, to string) {
+		if !slices.Contains(r.subs, [2]string{from, to}) {
+			r.subs = append(r.subs, [2]string{from, to})
+		}
+	}
+	sub(u, MaskURLPassword(u))
+	for _, pw := range pws {
+		sub(pw, URLPasswordMask)
 	}
 	return r
 }
@@ -1511,6 +1712,12 @@ func (r redaction) add(o redaction) redaction {
 			r.values = append(r.values, v)
 		}
 	}
+	for _, s := range o.subs {
+		if !slices.Contains(r.subs, s) {
+			r.subs = append(r.subs, s)
+		}
+	}
+	r.fields = append(slices.Clone(r.fields), o.fields...)
 	r.withheld = r.withheld || o.withheld
 	return r
 }
@@ -1519,17 +1726,25 @@ func (r redaction) add(o redaction) redaction {
 // contains another is masked whole. Backend text can carry a value as it
 // appears inside a JSON string, so the JSON-escaped forms are masked too.
 func (r redaction) mask(s string) string {
-	var forms []string
-	for _, v := range r.values {
-		for _, f := range []string{v, jsonEscaped(v, true), jsonEscaped(v, false)} {
-			if !slices.Contains(forms, f) {
-				forms = append(forms, f)
+	var forms [][2]string
+	add := func(from, to string) {
+		for _, html := range []bool{true, false} {
+			for _, f := range [][2]string{{from, to}, {jsonEscaped(from, html), jsonEscaped(to, html)}} {
+				if !slices.ContainsFunc(forms, func(g [2]string) bool { return g[0] == f[0] }) {
+					forms = append(forms, f)
+				}
 			}
 		}
 	}
-	sort.Slice(forms, func(i, j int) bool { return len(forms[i]) > len(forms[j]) })
+	for _, v := range r.values {
+		add(v, Masked)
+	}
+	for _, sub := range r.subs {
+		add(sub[0], sub[1])
+	}
+	sort.SliceStable(forms, func(i, j int) bool { return len(forms[i][0]) > len(forms[j][0]) })
 	for _, f := range forms {
-		s = strings.ReplaceAll(s, f, Masked)
+		s = strings.ReplaceAll(s, f[0], f[1])
 	}
 	return s
 }
@@ -1555,7 +1770,7 @@ const storedReadTimeout = 10 * time.Second
 func (w writeCall[T]) updateRedaction(ctx context.Context, core *ak.Core[T], id string, patch []byte, err error) redaction {
 	r := w.redaction(patch)
 	var ae *ak.APIError
-	if !errors.As(err, &ae) || ae.Message == "" && len(ae.Errors) == 0 {
+	if !errors.As(err, &ae) || ae.Message == "" && len(ae.Errors) == 0 || errors.Is(err, ak.ErrFlagsUnavailable) {
 		return r
 	}
 	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), storedReadTimeout)
@@ -1628,11 +1843,24 @@ func toolArgs(req mcp.CallToolRequest, allowed, required []string) (map[string]a
 	return args, nil
 }
 
-var numericID = regexp.MustCompile(`^[0-9]+$`)
+var (
+	numericID = regexp.MustCompile(`^[0-9]+$`)
+	uuidID    = regexp.MustCompile(UUIDPattern)
+)
 
-// idArg returns the id argument; a non-numeric path id makes the backend answer 500.
-func idArg(args map[string]any) (string, *mcp.CallToolResult) {
+// UUIDPattern is the id pattern of a family with UUID ids.
+const UUIDPattern = `^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`
+
+// idArg returns the id argument; a path id of the wrong form makes the
+// backend answer 500 (numeric ids) or 400 (UUID ids).
+func idArg(args map[string]any, uuid bool) (string, *mcp.CallToolResult) {
 	id, ok := args["id"].(string)
+	if uuid {
+		if !ok || !uuidID.MatchString(id) {
+			return "", invalidArgs(errors.New("id must be a UUID"))
+		}
+		return id, nil
+	}
 	if !ok || !numericID.MatchString(id) {
 		return "", invalidArgs(errors.New("id must be a string of digits"))
 	}
@@ -1709,10 +1937,10 @@ func orNone(s string) string {
 // Article returns noun with its indefinite article: "an" when the noun
 // starts with a vowel letter, else "a". A first word that starts with a
 // vowel letter but is spoken with a consonant sound takes "a", as in
-// "a UDR list", and "F5", spoken with a vowel sound, takes "an".
+// "a UDR list" and "a user group", and "F5", spoken with a vowel sound, takes "an".
 func Article(noun string) string {
 	first, _, _ := strings.Cut(noun, " ")
-	if first == "F5" || noun != "" && first != "UDR" && strings.ContainsRune("aeiouAEIOU", rune(noun[0])) {
+	if first == "F5" || noun != "" && first != "UDR" && first != "user" && strings.ContainsRune("aeiouAEIOU", rune(noun[0])) {
 		return "an " + noun
 	}
 	return "a " + noun

@@ -150,12 +150,20 @@ func (l *requestLog) getQueries() []url.Values {
 	return append([]url.Values(nil), l.queries...)
 }
 
+// gatedReadFlags are the tenant features the gated read tools need.
+var gatedReadFlags = fmt.Sprintf("[%q,%q]", ak.LumenIntelligentGatewayFlag, "RELEASE-CONNECTOR-AZURE-VNET-3RD-PARTY")
+
 // fakePortal serves canned JSON for the given paths and records each request. With nil
-// routes it answers every path with an empty data page.
+// routes it answers every path with an empty data page. It answers the tenant feature
+// read, which it does not record, with gatedReadFlags.
 func fakePortal(t *testing.T, routes map[string]string) (*ak.AlkiraClient, *requestLog) {
 	t.Helper()
 	seen := &requestLog{}
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, ok := routes[r.URL.Path]; !ok && r.URL.Path == "/api/tenantenabledfeatures" {
+			fmt.Fprint(w, gatedReadFlags)
+			return
+		}
 		seen.add(r)
 		if got := r.Header.Get("Authorization"); got != "api-key test" {
 			t.Errorf("Authorization = %q", got)
@@ -179,6 +187,7 @@ func fakePortal(t *testing.T, routes map[string]string) (*ak.AlkiraClient, *requ
 	return &ak.AlkiraClient{
 		Client:          httpClient,
 		URI:             ts.URL + "/api",
+		HostHeader:      uniqueHost(),
 		TenantNetworkId: "7",
 		Authorization:   "api-key test",
 	}, seen
@@ -558,6 +567,10 @@ var wantToolNames = []string{
 	"byoip_get_by_id",
 	"byoip_get_by_name",
 	"byoip_get_total",
+	"connector_akamai_prolexic_get_all",
+	"connector_akamai_prolexic_get_by_id",
+	"connector_akamai_prolexic_get_by_name",
+	"connector_akamai_prolexic_get_total",
 	"connector_aruba_edge_get_all",
 	"connector_aruba_edge_get_by_id",
 	"connector_aruba_edge_get_by_name",
@@ -578,10 +591,16 @@ var wantToolNames = []string{
 	"connector_azure_express_route_get_by_id",
 	"connector_azure_express_route_get_by_name",
 	"connector_azure_express_route_get_total",
+	"connector_azure_vhub_get_all",
+	"connector_azure_vhub_get_by_id",
+	"connector_azure_vhub_get_by_name",
 	"connector_azure_vnet_get_all",
 	"connector_azure_vnet_get_by_id",
 	"connector_azure_vnet_get_by_name",
 	"connector_azure_vnet_get_total",
+	"connector_azure_vnet_third_party_get_all",
+	"connector_azure_vnet_third_party_get_by_id",
+	"connector_azure_vnet_third_party_get_by_name",
 	"connector_cisco_sdwan_get_all",
 	"connector_cisco_sdwan_get_by_id",
 	"connector_cisco_sdwan_get_by_name",
@@ -613,10 +632,26 @@ var wantToolNames = []string{
 	"connector_ipsec_tunnel_profile_get_all",
 	"connector_ipsec_tunnel_profile_get_by_id",
 	"connector_ipsec_tunnel_profile_get_by_name",
+	"connector_juniper_sdwan_get_all",
+	"connector_juniper_sdwan_get_by_id",
+	"connector_juniper_sdwan_get_by_name",
+	"connector_juniper_sdwan_get_total",
+	"connector_lumen_intelligent_gateway_get_all",
+	"connector_lumen_intelligent_gateway_get_by_id",
+	"connector_lumen_intelligent_gateway_get_by_name",
+	"connector_lumen_intelligent_gateway_get_total",
+	"connector_meraki_sdwan_get_all",
+	"connector_meraki_sdwan_get_by_id",
+	"connector_meraki_sdwan_get_by_name",
+	"connector_meraki_sdwan_get_total",
 	"connector_oci_vcn_get_all",
 	"connector_oci_vcn_get_by_id",
 	"connector_oci_vcn_get_by_name",
 	"connector_oci_vcn_get_total",
+	"connector_prisma_sdwan_get_all",
+	"connector_prisma_sdwan_get_by_id",
+	"connector_prisma_sdwan_get_by_name",
+	"connector_prisma_sdwan_get_total",
 	"connector_remote_access_get_all",
 	"connector_remote_access_get_by_id",
 	"connector_remote_access_get_by_name",
@@ -629,6 +664,9 @@ var wantToolNames = []string{
 	"connector_vmware_sdwan_get_by_id",
 	"connector_vmware_sdwan_get_by_name",
 	"connector_vmware_sdwan_get_total",
+	"credential_get_all",
+	"credential_get_by_id",
+	"credential_get_by_name",
 	"cxp_get_all",
 	"group_get_by_id",
 	"group_get_by_name",
@@ -672,6 +710,12 @@ var wantToolNames = []string{
 	"list_udr_get_by_id",
 	"list_udr_get_by_name",
 	"list_udr_get_total",
+	"lumen_intelligent_gateway_get_all",
+	"lumen_intelligent_gateway_get_by_id",
+	"lumen_intelligent_gateway_get_by_name",
+	"lumen_intelligent_gateway_get_total",
+	"lumen_intelligent_gateway_loopback_subnets",
+	"lumen_intelligent_gateway_on_ramp_regions",
 	"notification_alerts",
 	"notification_auditLogs",
 	"notification_jobs",
@@ -679,6 +723,12 @@ var wantToolNames = []string{
 	"peering_gateway_aws_tgw_attachment_get_by_id",
 	"peering_gateway_aws_tgw_get_all",
 	"peering_gateway_aws_tgw_get_by_id",
+	"peering_gateway_cxp_attachment_get_all",
+	"peering_gateway_cxp_attachment_get_by_id",
+	"peering_gateway_cxp_attachment_get_by_name",
+	"peering_gateway_cxp_get_all",
+	"peering_gateway_cxp_get_by_id",
+	"peering_gateway_cxp_get_by_name",
 	"policy_nat_get_all",
 	"policy_nat_get_by_id",
 	"policy_nat_get_by_name",
@@ -715,6 +765,9 @@ var wantToolNames = []string{
 	"segment_resource_share_get_by_id",
 	"segment_resource_share_get_by_name",
 	"segment_resource_share_get_total",
+	"service_bluecat_get_all",
+	"service_bluecat_get_by_id",
+	"service_bluecat_get_by_name",
 	"service_check_point_get_all",
 	"service_check_point_get_by_id",
 	"service_check_point_get_by_name",
@@ -727,6 +780,9 @@ var wantToolNames = []string{
 	"service_f5_lb_get_by_id",
 	"service_f5_lb_get_by_name",
 	"service_f5_lb_get_total",
+	"service_f5_vserver_endpoint_get_all",
+	"service_f5_vserver_endpoint_get_by_id",
+	"service_f5_vserver_endpoint_get_by_name",
 	"service_fortinet_get_all",
 	"service_fortinet_get_by_id",
 	"service_fortinet_get_by_name",

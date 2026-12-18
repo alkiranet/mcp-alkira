@@ -58,6 +58,10 @@ func Tools[T any](g schemagen.Generator, f handlers.WriteFamily[T]) []mcp.Tool {
 	rules := f.Rules()
 	id := map[string]any{"type": "string", "pattern": "^[0-9]+$", "description": fmt.Sprintf(
 		"Id of the %s, as a string of digits such as \"123\" (not a number). The %s_get_* read tools and %s_create return it.", f.Noun, f.Name, f.Name)}
+	if f.UUIDID {
+		id = map[string]any{"type": "string", "pattern": handlers.UUIDPattern, "description": fmt.Sprintf(
+			"Id of the %s, a UUID. The %s_get_* read tools and %s_create return it.", f.Noun, f.Name, f.Name)}
+	}
 	provision := ""
 	if f.Descriptor.Provisionable {
 		provision = " The change is saved as pending: it reaches the network only when it is provisioned from the Alkira portal, and no tool here provisions."
@@ -76,10 +80,16 @@ func Tools[T any](g schemagen.Generator, f handlers.WriteFamily[T]) []mcp.Tool {
 
 	body := g.Object(rules, schemagen.Create)
 	describeRefs(body)
+	createProps := map[string]any{"body": body}
+	twoStep := ""
+	if f.CreateConfirm != nil {
+		createProps["confirmCode"] = map[string]any{"type": "string", "description": "Code from the preview of this create, sent with the same body."}
+		twoStep = " " + handlers.CreateConfirmNote
+	}
 	create := tool(f.Name+"_create",
-		fmt.Sprintf("Create %s.%s%s%s%s%s",
-			handlers.Article(f.Noun), unset, unique, provision, note(f.CreateNote), dataNotInstructions),
-		map[string]any{"body": body}, []string{"body"}, tools.CreateAnnotations)
+		fmt.Sprintf("Create %s.%s%s%s%s%s%s",
+			handlers.Article(f.Noun), twoStep, unset, unique, provision, note(f.CreateNote), dataNotInstructions),
+		createProps, []string{"body"}, tools.CreateAnnotations)
 
 	patch := g.PatchObject(rules)
 	describeRefs(patch)
@@ -100,9 +110,18 @@ func Tools[T any](g schemagen.Generator, f handlers.WriteFamily[T]) []mcp.Tool {
 			edits = " The remove argument drops elements of the listed arrays by id; the other elements keep their stored values."
 		}
 	}
+	if f.UpdateConfirm != nil && (updateProps["add"] != nil || updateProps["remove"] != nil) {
+		// A list edit alone would be sent without the confirmation step.
+		panic(fmt.Sprintf("write family %s: UpdateConfirm does not cover list edits", f.Name))
+	}
+	updateNote := note(f.UpdateNote)
+	if f.UpdateConfirm != nil {
+		updateProps["confirmCode"] = map[string]any{"type": "string", "description": "Code from the preview of this update, sent with the same id and patch."}
+		updateNote += " " + handlers.UpdateConfirmNote
+	}
 	update := tool(f.Name+"_update",
 		fmt.Sprintf("Update %s with %s. The stored object is read first and resent with the changes applied, so fields the patch omits, secrets included, keep their stored values.%s Right before saving it reads the object again; if another change saved it since the first read, nothing is sent and the call says so: retry the update. Returns the previous object.%s%s%s%s",
-			handlers.Article(f.Noun), how, edits, provision, terraform, note(f.UpdateNote), dataNotInstructions),
+			handlers.Article(f.Noun), how, edits, provision, terraform, updateNote, dataNotInstructions),
 		updateProps, []string{"id"}, tools.UpdateAnnotations)
 
 	del := tool(f.Name+"_delete",
@@ -118,6 +137,8 @@ func Tools[T any](g schemagen.Generator, f handlers.WriteFamily[T]) []mcp.Tool {
 // delete preview uses.
 func deleteLifecycle[T any](f handlers.WriteFamily[T]) string {
 	switch {
+	case f.DeleteNow != "":
+		return "The delete " + f.DeleteNow
 	case !f.Descriptor.Provisionable:
 		return "The delete takes effect at once; nothing needs provisioning."
 	case f.Descriptor.MarkedRowLifecycle && f.Descriptor.EmptyStateDeployed:

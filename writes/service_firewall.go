@@ -9,7 +9,7 @@ import (
 
 // serviceInstancesNote is the instances update rule the four firewall service families share.
 const serviceInstancesNote = "A patch on instances must list every stored instance by its id; an instance without id is added. " +
-	"remove.instances drops a stored instance. An instance not deployed yet is removed at once and the backend deletes its instance credential with it, so re-adding it needs a new credential created in the Alkira portal; " +
+	"remove.instances drops a stored instance. An instance not deployed yet is removed at once and the backend deletes its instance credential with it, so re-adding it needs a new credential, created in the Alkira portal or with credential_create; " +
 	"a deployed instance is marked for deletion and keeps its credential until the next provision removes it."
 
 // serviceDeleteNote is the delete fact the four firewall service families share.

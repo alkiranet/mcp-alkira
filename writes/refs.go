@@ -2,13 +2,11 @@ package writes
 
 import "strings"
 
-// credentialRef describes every credential id field: no tool reads or
-// writes credentials.
-const credentialRef = "Id of a credential stored in the Alkira portal. No tool lists or creates credentials: create the credential in the portal and paste its id here."
+// credentialRef describes every credential id field.
+const credentialRef = "Id of a stored credential; credential_get_all lists credentials, and the Alkira portal or credential_create makes one."
 
-// ipReservationRef describes every IP reservation id field: no tool reads or
-// writes IP reservations.
-const ipReservationRef = "Id (a UUID) of an IP reservation in the Alkira portal. No tool lists or creates IP reservations: create the reservation in the portal and paste its id here."
+// ipReservationRef describes every IP reservation id field.
+const ipReservationRef = "Id (a UUID) of an IP reservation; ip_reservation_get_all lists them and ip_reservation_create makes an overlay one. No tool creates a public one."
 
 // refText returns where the value of a reference field comes from, by field
 // name and JSON type ("string", "integer", or "array<item type>"); "" for a

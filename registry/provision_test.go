@@ -9,7 +9,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -42,8 +41,6 @@ type provPortal struct {
 	journal    []journalEntry
 }
 
-var portalSeq atomic.Int64
-
 func newProvPortal(t *testing.T) *provPortal {
 	t.Helper()
 	p := &provPortal{t: t, lastState: "SUCCESS", tps: "[]", pol: "[]", states: "[]", user: "u-me",
@@ -61,8 +58,7 @@ func (p *provPortal) client(host string) *ak.AlkiraClient {
 	hc.RetryMax = 0
 	hc.Logger = nil
 	if host == "" {
-		// The flag cache is keyed by host, so each portal gets its own.
-		host = fmt.Sprintf("tenant-%d", portalSeq.Add(1))
+		host = uniqueHost()
 	}
 	return &ak.AlkiraClient{Client: hc, URI: p.srv.URL + "/api", TenantNetworkId: "7", Authorization: "api-key test", HostHeader: host}
 }
@@ -198,7 +194,7 @@ func newProvEnv(t *testing.T) *provEnv {
 		t.Fatal(err)
 	}
 	e.p = p
-	e.srv = e.server(e.portal.client("tenant-a"))
+	e.srv = e.server(e.portal.client(""))
 	return e
 }
 

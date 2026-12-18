@@ -12,11 +12,13 @@ import (
 
 // Signature identifies one backend error response by status plus the
 // ErrorDetails code. Code matches the top-level code and FieldCode matches the
-// code of any errors[] entry; at least one of them is set. Message, when set,
-// must occur in ErrorDetails.message; it separates answers that share a status
-// and code, such as a TPS not-found and a validation 400 (both 400 AK000002).
-// Bodies that are not ErrorDetails JSON (empty, HTML, a gateway
-// {"message":...} without code) never match.
+// code of any errors[] entry. Message, when set, must occur in
+// ErrorDetails.message, or with FieldCode in the message of an entry with
+// that code; it separates answers that share a status and code, such as a TPS
+// not-found and a validation 400 (both 400 AK000002). At least
+// one of the three is set: a signature with Message alone is for a backend
+// whose errors carry no code, and its text must be one no gateway sends.
+// Bodies that are not ErrorDetails JSON (empty, HTML) never match.
 type Signature struct {
 	Status    int
 	Code      string
@@ -91,6 +93,9 @@ const (
 	// /tags, TagServiceImpl.java:70-84, :183-196); reads stop on a page
 	// shorter than the limit.
 	PagingPageRows
+	// PagingUnpaged: the collection answers one plain JSON array and takes
+	// no paging query (TPS /aws-tgw-peering-attachments).
+	PagingUnpaged
 )
 
 // Service is the backend that owns a family.
@@ -100,6 +105,7 @@ const (
 	ServiceTPS Service = iota
 	ServicePolicy
 	ServiceTenantBilling
+	ServiceUserManager
 )
 
 // FamilyCheck identifies a family from its GET body: Field must be present
@@ -157,10 +163,11 @@ const (
 
 // FlagRule is one way a feature flag shapes a family's writes, as the portal
 // does. A rule is on while Flag is on and, when AnyOf is set, at least one
-// of AnyOf is on too. Rules combine with AND: a field that two
+// of AnyOf is on too; a rule with AnyOf alone needs one of them. Rules combine with AND: a field that two
 // FlagIncludeField rules gate is sent only while both are on, and a family
 // with two FlagTypeAvailable rules needs both flags.
 type FlagRule struct {
+	// Flag may be empty only when AnyOf is set.
 	Flag string
 	// AnyOf, when set, also needs one of these flags on.
 	AnyOf  []string
@@ -180,30 +187,37 @@ type FlagRule struct {
 	UISource string
 }
 
-// on reports whether the rule's flags are on in flags.
-func (r FlagRule) on(flags []string) bool {
-	return contains(flags, r.Flag) && (len(r.AnyOf) == 0 || slices.ContainsFunc(r.AnyOf, func(f string) bool { return contains(flags, f) }))
+// On reports whether the rule's flags are on in flags.
+func (r FlagRule) On(flags []string) bool {
+	return (r.Flag == "" || contains(flags, r.Flag)) && (len(r.AnyOf) == 0 || slices.ContainsFunc(r.AnyOf, func(f string) bool { return contains(flags, f) }))
 }
 
-// needs names the flags the rule needs, for a refusal.
-func (r FlagRule) needs() string {
+// Needs names the flags the rule needs, for a refusal.
+func (r FlagRule) Needs() string {
 	if len(r.AnyOf) == 0 {
 		return r.Flag
 	}
-	return r.Flag + " and one of " + strings.Join(r.AnyOf, ", ")
+	oneOf := "one of " + strings.Join(r.AnyOf, ", ")
+	if r.Flag == "" {
+		return oneOf
+	}
+	return r.Flag + " and " + oneOf
 }
 
 // deciding names the flags that put the rule in its state for flags: when
 // on, Flag and the AnyOf flags that are on; when off, Flag if it is off,
 // else every AnyOf flag.
 func (r FlagRule) deciding(flags []string) []string {
-	if !contains(flags, r.Flag) {
+	if r.Flag != "" && !contains(flags, r.Flag) {
 		return []string{r.Flag}
 	}
-	if !r.on(flags) {
+	if !r.On(flags) {
 		return slices.Clone(r.AnyOf)
 	}
-	out := []string{r.Flag}
+	var out []string
+	if r.Flag != "" {
+		out = append(out, r.Flag)
+	}
 	for _, f := range r.AnyOf {
 		if contains(flags, f) {
 			out = append(out, f)
@@ -252,7 +266,11 @@ type Descriptor struct {
 	// and delete reads the whole collection, so its cost grows with the
 	// number of rows.
 	LiveInList bool
-	DocState   DocStateMode
+	// EmptyNotFound: a GET by id answers a missing id, or an id of a sibling
+	// family, with 200 and an empty body (TPS controllers that return a null
+	// model); the pre-GET classifies it as ErrNotFound.
+	EmptyNotFound bool
+	DocState      DocStateMode
 	// EmptyStateDeployed counts an object without state as deployed
 	// (policy-service PolicyServiceImpl.java:501, RuleServiceImpl.java:458).
 	EmptyStateDeployed bool
@@ -280,6 +298,9 @@ type Descriptor struct {
 	// before the request is sent; an error refuses the write as
 	// ErrInvalidInput.
 	CrossCheck func(body map[string]any) error
+	// PatchCheck, when set, refuses an update by what its patch does to the
+	// stored body. It runs before the merge; an error is ErrInvalidInput.
+	PatchCheck func(stored, patch map[string]any) error
 	// PrepareStored, when set, removes server-generated content from the
 	// stored body before an update merges the patch into it.
 	PrepareStored func(stored map[string]any)
@@ -346,20 +367,20 @@ func (d *Descriptor) validate() error {
 	}
 	for _, f := range d.Flags {
 		switch {
-		case f.Flag == "" || f.Effect < FlagIncludeField || f.Effect > FlagClearField:
+		case f.Flag == "" && len(f.AnyOf) == 0 || f.Effect < FlagIncludeField || f.Effect > FlagClearField:
 			return fmt.Errorf("descriptor %s: flag rule %+v needs a flag and an effect", d.Collection, f)
 		case (f.Effect == FlagIncludeField || f.Effect == FlagClearField) != (f.Field != ""):
 			return fmt.Errorf("descriptor %s: flag rule %+v: a field goes with FlagIncludeField and FlagClearField only", d.Collection, f)
 		case f.ClearStored && f.Effect != FlagIncludeField:
 			return fmt.Errorf("descriptor %s: flag rule %+v: ClearStored goes with FlagIncludeField only", d.Collection, f)
-		case slices.Contains(f.AnyOf, "") || slices.Contains(f.AnyOf, f.Flag):
+		case slices.Contains(f.AnyOf, "") || f.Flag != "" && slices.Contains(f.AnyOf, f.Flag):
 			return fmt.Errorf("descriptor %s: flag rule %+v: AnyOf holds an empty flag or Flag itself", d.Collection, f)
 		}
 	}
 	for _, list := range [][]Signature{d.NotFound, d.DeleteNotFound, d.InUse, d.Duplicate} {
 		for _, s := range list {
-			if s.Status == 0 || (s.Code == "" && s.FieldCode == "") {
-				return fmt.Errorf("descriptor %s: signature %+v needs a status and a code", d.Collection, s)
+			if s.Status == 0 || (s.Code == "" && s.FieldCode == "" && s.Message == "") {
+				return fmt.Errorf("descriptor %s: signature %+v needs a status and a code or message", d.Collection, s)
 			}
 		}
 	}

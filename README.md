@@ -116,12 +116,40 @@ By default the server serves read tools only. Start it with
 `-allowWrite` (or set `AK_MCP_ALLOW_WRITE=true`) to also serve the
 create, update and delete tools. Write tools need `-mode stdio`.
 
-Every change a write tool makes is saved as pending. It reaches the
-network only when it is provisioned from the Alkira portal; no tool
-provisions.
+A change takes effect in one of three ways; each tool description says
+which one applies:
 
-The write tools add more than 130 tools to the tool list. Many clients
-cap or truncate long tool lists, so serve only the families you need
+* **Staged** (most connectors, services, policies, lists, segments and
+  groups): the change is saved as pending. It reaches the network only
+  when it is provisioned from the Alkira portal; no tool provisions.
+* **Internal** (`credential`, `user_group`, `zta_constraint`,
+  `zta_profile`, `ip_reservation`, `health_probe`, `billing_tag`,
+  `connector_ipsec_tunnel_profile`, `peering_gateway_cxp_attachment`):
+  the change applies at once inside Alkira. There is nothing to
+  provision.
+* **Live** (`azure_vnm`, `peering_gateway_cxp`, `peering_gateway_aws_tgw`,
+  `peering_gateway_aws_tgw_attachment`): a create or a delete acts in
+  Azure or AWS at once. So does an update of an `azure_vnm` or a
+  `peering_gateway_aws_tgw`, and an update of a Direct Connect gateway
+  attachment can. An update of a `peering_gateway_cxp` or of any other
+  attachment applies at once inside Alkira. There is nothing to
+  provision.
+
+Every delete and every live create take two calls, and so do an update
+of the subscriptions of an `azure_vnm` and an update of a Direct Connect
+gateway `peering_gateway_aws_tgw_attachment`. The first call sends no
+change and returns a preview with a `confirmCode` that is valid for about 5
+minutes. The second call, with that code, makes the change. The code is
+refused when the object or the request changed since the preview.
+
+> [!WARNING]
+> Secret values passed to `credential_create` or `credential_update` are
+> visible in the conversation transcript and to the model provider,
+> although no tool output shows them. Create and replace long-lived
+> cloud secrets in the Alkira portal instead.
+
+The write tools add 207 tools to the tool list. Many clients cap or
+truncate long tool lists, so serve only the families you need
 with `-writeFamilies` (or `AK_MCP_WRITE_FAMILIES`), a comma-separated
 list of family names. A family name is the tool name without the
 `_create`, `_update` or `_delete` suffix:
@@ -160,7 +188,7 @@ mcp-alkira.
 
 ### Tool Categories
 
-The MCP server provides **~120 tools** organized into the following categories:
+The MCP server provides **273 read tools** organized into the following categories:
 
 #### Tenant & Network
 | Tool | Description |
@@ -178,6 +206,11 @@ The MCP server provides **~120 tools** organized into the following categories:
 | `BillingTagGetTotal` | Get total billing tag count |
 | `CxpGetAll` | List all CXPs |
 
+#### Credentials
+| Tool | Description |
+|------|-------------|
+| `CredentialGetAll/ById/ByName` | Credential metadata; secret values are never returned |
+
 #### Segments & Groups
 | Tool | Description |
 |------|-------------|
@@ -193,19 +226,21 @@ The MCP server provides **~120 tools** organized into the following categories:
 #### Connectors
 
 Each connector type supports: `GetAll`, `GetById`, `GetByName`, `GetTotal`
+(Azure vHub and Azure VNet third-party have no `GetTotal`)
 
 | Category | Connector Types |
 |----------|-----------------|
-| **Cloud** | AWS VPC, Azure VNet, GCP VPC, OCI VCN |
+| **Cloud** | AWS VPC, Azure VNet, Azure vHub, Azure VNet third-party, GCP VPC, OCI VCN |
 | **WAN** | AWS Direct Connect, Azure ExpressRoute, GCP Interconnect |
-| **SD-WAN** | Cisco, Fortinet, Aruba Edge, Versa, VMware (VeloCloud) |
+| **SD-WAN** | Cisco, Fortinet, Aruba Edge, Versa, VMware (VeloCloud), Juniper, Meraki, Prisma |
 | **Branch** | IPSec, IPSec Advanced, Remote Access |
 | **Transit** | AWS TGW |
-| **Other** | Internet |
+| **Other** | Internet, Akamai Prolexic, Lumen Intelligent Gateway |
 
 #### Services
 
 Each service type supports: `GetAll`, `GetById`, `GetByName`, `GetTotal`
+(BlueCat and F5 vServer Endpoint have no `GetTotal`)
 
 | Service | Description |
 |---------|-------------|
@@ -216,6 +251,31 @@ Each service type supports: `GetAll`, `GetById`, `GetByName`, `GetTotal`
 | Zscaler | Zscaler Internet Access |
 | F5 LB | F5 Load Balancer |
 | Infoblox | DNS/DHCP/IPAM |
+| BlueCat | DNS/DHCP/IPAM |
+| F5 vServer Endpoint | F5 load balancer endpoints |
+
+#### Peering Gateways
+| Tool | Description |
+|------|-------------|
+| `PeeringGatewayAwsTgwGetAll/ById` | AWS TGW peering gateways |
+| `PeeringGatewayAwsTgwAttachmentGetAll/ById` | AWS TGW peering attachments |
+| `PeeringGatewayCxpGetAll/ById/ByName` | CXP peering gateways |
+| `PeeringGatewayCxpAttachmentGetAll/ById/ByName` | CXP peering gateway attachments |
+| `LumenIntelligentGatewayGetAll/ById/ByName/Total` | Lumen Intelligent Gateways |
+| `LumenIntelligentGatewayOnRampRegions` | Lumen on-ramp regions of a CXP |
+| `LumenIntelligentGatewayLoopbackSubnets` | Loopback subnets for Lumen connectors |
+
+#### Access & Network Management
+| Tool | Description |
+|------|-------------|
+| `UserGroupGetAll/ById/ByName` | User groups |
+| `ZtaProfileGetAll/ById` | Zero trust access profiles |
+| `ZtaConstraintGetAll/ById/ByName` | Zero trust access constraints |
+| `IpReservationGetAll/ById` | IP reservations |
+| `GroupDirectInterConnectorGetAll/ById/ByName` | Direct inter-connector communication groups |
+| `FlowCollectorGetAll/ById/ByName` | Flow collectors |
+| `HealthProbeGetAll/ById` | Health probes |
+| `AzureVnmGetAll/ById/ByName` | Azure virtual network managers |
 
 #### Routes
 | Tool | Description |
@@ -233,6 +293,7 @@ Each service type supports: `GetAll`, `GetById`, `GetByName`, `GetTotal`
 
 **Route Policies:**
 - `PolicyRouteGetAll/ById/ByName/Total` - Route policy operations
+- `PolicyInterCxpRouteGetAll/ById/ByName` - Inter-CXP route policy operations
 
 **Traffic Policies:**
 - `PolicyTrafficGetAll/ById/ByName` - Traffic policy operations

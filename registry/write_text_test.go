@@ -133,7 +133,7 @@ func TestWrite_ReferenceDescriptions(t *testing.T) {
 		{"connector_aws_vpc_create", "body.cxp", "CXP name, for example USEAST-AZURE-1; cxp_get_all lists them. At most 128"},
 		{"connector_aws_vpc_create", "body.group", "Name of an existing group, not its id; group_get_by_name finds one"},
 		{"connector_aws_vpc_create", "body.segments", "Segment names, not ids; segment_get_all lists them."},
-		{"connector_aws_vpc_create", "body.credentialId", "No tool lists or creates credentials: create the credential in the portal"},
+		{"connector_aws_vpc_create", "body.credentialId", "Id of a stored credential; credential_get_all lists credentials"},
 		{"connector_aws_vpc_update", "patch.vpcRouting.importFromCXPOptions.routeTables[].prefixListIds", "Prefix list ids; list_prefix_get_by_name"},
 		{"connector_aws_vpc_delete", "id", `Id of the AWS VPC connector, as a string of digits such as "123" (not a number). The connector_aws_vpc_get_* read tools`},
 	} {

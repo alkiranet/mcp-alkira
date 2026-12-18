@@ -13,7 +13,7 @@ var ConnectorArubaEdge = handlers.WriteFamily[ak.ConnectorArubaEdgeConfig]{
 	Implicit:   sdwanImplicit,
 	// lastEnabled moves without a user edit.
 	Volatile: []string{"lastEnabled"},
-	CreateNote: sdwanCreateNote + sdwanVersionNote + " Each instance credentialId names an Aruba EdgeConnect instance credential holding the account key; create it in the Alkira portal first, since no tool lists or creates credentials. " +
+	CreateNote: sdwanCreateNote + sdwanVersionNote + " Each instance credentialId names an Aruba EdgeConnect instance credential holding the account key; create it first, in the Alkira portal or with credential_create (credential_get_all lists credentials). " +
 		"tunnelProtocol defaults to GRE, which an Azure CXP refuses: set IPSEC there. More than one arubaEdgeVRFMappings entry needs version 9 or later. " +
 		"scaleGroupId is sent only while the tenant feature SCALE-GROUPS-FOR-USER-AND-SITES is on.",
 	UpdateNote: sdwanUpdateNote("instances") + sdwanVRFImmutableNote + " After an instance is provisioned its accountName, credentialId, hostName and siteTag cannot change; tunnelProtocol cannot change once the connector is provisioned.",

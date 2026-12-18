@@ -20,21 +20,31 @@ var BGPAuthKeys = []string{"bgpAuthKey", "bgpAuthKeyAlkira"}
 // in it cannot reach the output unmasked.
 const unreadable = "(the response could not be read as JSON, so it is not shown: it may hold pre-shared keys)"
 
+// payloadTooLarge is the text client-go returns in place of a read body over
+// its size limit.
+const payloadTooLarge = "{Payload too large. Please try other APIs}"
+
 // MaskRead returns the JSON body of a read tool with the value of every key
 // in keys replaced by Masked, at any depth. A null value stays null. A body
-// that is not JSON is replaced whole.
+// that is not JSON is replaced whole, except payloadTooLarge.
 func MaskRead(body string, keys ...string) string {
+	return maskRead(body, keys, nil)
+}
+
+// maskRead is MaskRead that also masks the URL password of every string
+// value of a key in urlKeys.
+func maskRead(body string, keys, urlKeys []string) string {
+	if body == payloadTooLarge {
+		return body
+	}
 	dec := json.NewDecoder(strings.NewReader(body))
 	dec.UseNumber()
 	var v any
 	if err := dec.Decode(&v); err != nil || dec.More() {
 		return unreadable
 	}
-	set := make(map[string]bool, len(keys))
-	for _, k := range keys {
-		set[strings.ToLower(k)] = true
-	}
-	maskKeys(v, set)
+	maskKeys(v, lowerSet(keys))
+	maskURLKeys(v, lowerSet(urlKeys))
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)

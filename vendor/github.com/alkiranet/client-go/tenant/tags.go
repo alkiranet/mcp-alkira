@@ -224,7 +224,7 @@ func parseStruct(t reflect.Type, seen map[reflect.Type]bool) ([]FieldRule, error
 				return nil, fmt.Errorf("ak tags: %s.%s: distinct=%s names no field of the element", t.Name(), f.Name, d)
 			}
 		}
-		if r.Secret || r.Masked {
+		if r.Secret || r.Masked && !plainIdentifiers[strings.ToLower(name)] {
 			secretKeys.Store(strings.ToLower(name), true)
 		}
 		rules = append(rules, r)

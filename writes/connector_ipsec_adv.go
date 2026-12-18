@@ -24,7 +24,7 @@ var ConnectorIPsecAdv = handlers.WriteFamily[ak.ConnectorIPsecAdvConfig]{
 	SecretOnCreate: []string{"routingOptions.dynamicRouting.bgpAuthKeyAlkira"},
 	CreateNote: "Connector names are unique across every connector type and group, connectors marked for deletion included, and must not start with ALK-. segment is one segment name. " +
 		"Each gateway lists exactly tunnelsPerGateway tunnels, as the portal form requires; a gateway without tunnels is refused. Every tunnel carries cxpEnd (public and overlay IP reservation ids) and customerEnd. " +
-		"IP reservations are created in the Alkira portal; no tool lists or creates them, so take the reservation ids from the portal. " +
+		"ip_reservation_get_all lists IP reservations and ip_reservation_create makes an overlay one; no tool creates a public one. " +
 		"Each tunnel may set preSharedKey, as the portal's optional key field does; a tunnel without a key gets one the backend generates. Keys are write-only and masked in every tool output, the read tools included; a generated key shows only in the Alkira portal. " +
 		"The BGP key routingOptions.dynamicRouting.bgpAuthKeyAlkira is not taken here; without one BGP runs without authentication. A tunnel with advanced needs profileId (an IPsec tunnel profile id) and advanced.ikeVersion, remoteAuthType and remoteAuthValue. At least one gateway is ACTIVE (unset haMode means ACTIVE) and at most one STANDBY. " +
 		"vpnMode is ROUTE_BASED only; routingOptions holds staticRouting (with prefixListId), dynamicRouting (with customerGwAsn) or both. " +

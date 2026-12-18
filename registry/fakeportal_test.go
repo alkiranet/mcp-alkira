@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	ak "github.com/alkiranet/client-go/tenant"
@@ -50,6 +51,7 @@ type writePortal struct {
 	nextID     int
 	journal    []journalEntry
 	faults     map[string][]fault // "METHOD /path" -> faults served in order, one per request
+	host       string
 	srv        *httptest.Server
 	before     func() // runs before each request is answered
 	// flags is the answer of GET /api/tenantenabledfeatures; flagStatus,
@@ -63,6 +65,8 @@ type writePortal struct {
 	// path, when set, replaces /api/tenantnetworks/7/<collection>, as for
 	// tenant-level collections.
 	path string
+	// unpaged makes the collection answer its list as a plain JSON array.
+	unpaged bool
 	// notFound, when set, answers a missing id instead of 404 AK000003.
 	notFound *fault
 	// connectors answers GET /api/tenantnetworks/7/connectors (every family,
@@ -90,7 +94,7 @@ type writePortal struct {
 
 func newWritePortal(t *testing.T, collection string) *writePortal {
 	t.Helper()
-	p := &writePortal{t: t, collection: collection, objects: map[int]map[string]any{}, nextID: 100, faults: map[string][]fault{}}
+	p := &writePortal{host: uniqueHost(), t: t, collection: collection, objects: map[int]map[string]any{}, nextID: 100, faults: map[string][]fault{}}
 	p.srv = httptest.NewServer(http.HandlerFunc(p.serve))
 	t.Cleanup(p.srv.Close)
 	return p
@@ -103,12 +107,24 @@ func (p *writePortal) base() string {
 	return "/api/tenantnetworks/7/" + p.collection
 }
 
-// client returns an AlkiraClient for the fake; host distinguishes tenants.
+var hostSeq atomic.Int64
+
+// uniqueHost returns a HostHeader no other fake uses. client-go caches the
+// tenant flags by URL, host and network, and a later fake can get the port of
+// a closed one.
+func uniqueHost() string { return fmt.Sprintf("tenant-%d.test", hostSeq.Add(1)) }
+
+// tenantID is the tenant a confirmation code of client binds.
+func tenantID(client *ak.AlkiraClient) string {
+	return client.HostHeader + "#" + client.TenantNetworkId
+}
+
+// client returns an AlkiraClient for the fake.
 func (p *writePortal) client() *ak.AlkiraClient {
 	hc := retryablehttp.NewClient()
 	hc.RetryMax = 0
 	hc.Logger = nil
-	return &ak.AlkiraClient{Client: hc, URI: p.srv.URL + "/api", TenantNetworkId: "7", Authorization: "api-key test"}
+	return &ak.AlkiraClient{Client: hc, URI: p.srv.URL + "/api", HostHeader: p.host, TenantNetworkId: "7", Authorization: "api-key test"}
 }
 
 // put stores an object under id.
@@ -366,6 +382,10 @@ func (p *writePortal) handle(w http.ResponseWriter, r *http.Request, body []byte
 			for i := offset; i < len(ids) && i < offset+limit; i++ {
 				page = append(page, p.objects[ids[i]])
 			}
+			if p.unpaged {
+				json.NewEncoder(w).Encode(page)
+				return
+			}
 			json.NewEncoder(w).Encode(map[string]any{"data": page, "pagination": map[string]any{"hits": len(ids)}})
 		case "POST":
 			var obj map[string]any
@@ -413,5 +433,26 @@ func (p *writePortal) handle(w http.ResponseWriter, r *http.Request, body []byte
 			delete(p.objects, id)
 		}
 		w.WriteHeader(200)
+	}
+}
+
+// Each fake has its own host, and its clients share it, so no fake reads the
+// tenant flags another one left in the cache of client-go.
+func TestFakes_UniqueHost(t *testing.T) {
+	seen := map[string]bool{"": true}
+	for range 2 {
+		w, c := newWritePortal(t, "x"), newCredPortal(t)
+		m, p := newMgmtPortal(t, mgmtSpecs[0]), newAttachmentPortal(t)
+		reads, _ := fakePortal(t, nil)
+		for name, host := range map[string]string{"writePortal": w.client().HostHeader, "credPortal": c.client().HostHeader, "mgmtPortal": m.client().HostHeader,
+			"fakeTPS": p.client.HostHeader, "fakePortal": reads.HostHeader, "provPortal": newProvPortal(t).client("").HostHeader} {
+			if seen[host] {
+				t.Errorf("%s: host %q is empty or used by another fake", name, host)
+			}
+			seen[host] = true
+		}
+		if w.client().HostHeader != w.client().HostHeader {
+			t.Error("writePortal: two clients of one fake have different hosts")
+		}
 	}
 }

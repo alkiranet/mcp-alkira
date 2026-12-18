@@ -185,7 +185,10 @@ type OutcomeError struct {
 	ID      string // entity id; for OutcomeCreated, the id found by the lookup
 	Outcome Outcome
 	Current []byte // body of the confirming read, when it returned one
-	Err     error  // the write error
+	// Previous is the body stored before a PUT or DELETE. The write error can
+	// echo secrets it holds.
+	Previous []byte
+	Err      error // the write error
 	// FlagsApplied, FieldsDropped and FieldsCleared are those of the lost
 	// POST or PUT, as in WriteResult; FlagsApplied names AsyncValidationFlag when the
 	// request asked for async validation.
@@ -312,7 +315,7 @@ func (c *Core[T]) Create(ctx context.Context, obj *T, opts WriteOptions) (*T, *W
 		}
 	}
 	if res.ValidationStateID != "" {
-		c.ac.awaitValidation(ctx, res)
+		c.ac.awaitValidation(ctx, res, body)
 	}
 	return decodeEntity[T](res.Body), res, nil
 }
@@ -365,6 +368,19 @@ func (c *Core[T]) liveInList(ctx context.Context, id string) error {
 // WriteResult.Absent names the removed items the stored list did not hold.
 // A nil or empty patch with edits is allowed.
 func (c *Core[T]) Update(ctx context.Context, id string, patch json.RawMessage, edits ListEdits) (*T, *WriteResult, error) {
+	return c.UpdateWith(ctx, id, patch, edits, UpdateOptions{})
+}
+
+// UpdateOptions holds per-call options for Core.UpdateWith.
+type UpdateOptions struct {
+	// Check, when set, runs on the stored body once the patch has passed
+	// every other check. A non-nil error is returned as is and no PUT is
+	// sent. The PUT goes out only while the object is still the one Check saw.
+	Check func(stored []byte) error
+}
+
+// UpdateWith is Update with options.
+func (c *Core[T]) UpdateWith(ctx context.Context, id string, patch json.RawMessage, edits ListEdits, opts UpdateOptions) (*T, *WriteResult, error) {
 	start := time.Now()
 	ctx, cancel := withWriteDeadline(ctx)
 	defer cancel()
@@ -415,6 +431,11 @@ func (c *Core[T]) Update(ctx context.Context, id string, patch json.RawMessage, 
 	if err := c.stateGuard(ctx, id, stored, contains(flags, SelectiveProvFlag)); err != nil {
 		return nil, nil, err
 	}
+	if c.d.PatchCheck != nil {
+		if err := c.d.PatchCheck(stored, decodePatch(pm)); err != nil {
+			return nil, nil, fmt.Errorf("%w: %w", ErrInvalidInput, err)
+		}
+	}
 	merged, absent, err := c.merge(stored, pm, le)
 	if err != nil {
 		return nil, nil, err
@@ -442,6 +463,11 @@ func (c *Core[T]) Update(ctx context.Context, id string, patch json.RawMessage, 
 	if err := c.crossCheck(merged); err != nil {
 		return nil, nil, err
 	}
+	if opts.Check != nil {
+		if err := opts.Check(raw); err != nil {
+			return nil, nil, err
+		}
+	}
 	// List edits that change nothing send no PUT: a PUT can move the entity
 	// back to PENDING.
 	if len(pm) == 0 && c.editsUnchanged(stored, merged, le) {
@@ -465,7 +491,7 @@ func (c *Core[T]) Update(ctx context.Context, id string, patch json.RawMessage, 
 		if !lostResponse(err, "PUT") {
 			return nil, nil, c.classify("PUT", err)
 		}
-		oe := &OutcomeError{Method: "PUT", ID: id, Outcome: OutcomeUnknown, Err: err,
+		oe := &OutcomeError{Method: "PUT", ID: id, Outcome: OutcomeUnknown, Err: err, Previous: raw,
 			FlagsApplied: sh.flags(true), FieldsDropped: sh.dropped, FieldsCleared: sh.cleared}
 		cctx, ccancel := confirmContext(ctx)
 		defer ccancel()
@@ -483,7 +509,7 @@ func (c *Core[T]) Update(ctx context.Context, id string, patch json.RawMessage, 
 	res.Saved = true
 	sh.report(res, true)
 	if res.ValidationStateID != "" {
-		c.ac.awaitValidation(ctx, res)
+		c.ac.awaitValidation(ctx, res, body)
 	}
 	return decodeEntity[T](res.Body), res, nil
 }
@@ -537,10 +563,16 @@ func (c *Core[T]) DeleteWith(ctx context.Context, id string, opts DeleteOptions)
 		if errors.As(err, &ae) && ae.kind == nil && ae.matches(c.d.notFound("DELETE")) {
 			return &WriteResult{Body: []byte(ae.Body), Status: ae.Status, RequestID: ae.RequestID, Previous: raw}, nil
 		}
+		// A family whose backend refuses an in-use delete with a 5xx
+		// (user-manager's @PreRemove check) names that answer in InUse; it
+		// is a refusal, not a lost response.
+		if errors.As(err, &ae) && ae.kind == nil && ae.Status >= 500 && ae.matches(c.d.InUse) {
+			return nil, c.classify("DELETE", err)
+		}
 		if !lostResponse(err, "DELETE") {
 			return nil, c.classify("DELETE", err)
 		}
-		oe := &OutcomeError{Method: "DELETE", ID: id, Outcome: OutcomeUnknown, Err: err}
+		oe := &OutcomeError{Method: "DELETE", ID: id, Outcome: OutcomeUnknown, Err: err, Previous: raw}
 		cctx, ccancel := confirmContext(ctx)
 		defer ccancel()
 		if exists, cur, cerr := c.Confirm(cctx, id); cerr == nil {
@@ -699,6 +731,9 @@ func (c *Core[T]) preGetBody(ctx context.Context, id string, write bool) ([]byte
 			}
 		}
 		return nil, nil, nil, err
+	}
+	if c.d.EmptyNotFound && len(bytes.TrimSpace(raw)) == 0 {
+		return nil, nil, nil, fmt.Errorf("%w: GET id %s in %s answered an empty body", ErrNotFound, id, c.d.Collection)
 	}
 	entity := raw
 	m, err := decodeObject(raw)
@@ -889,10 +924,10 @@ func (s *shaping) mark(flags ...string) {
 func (c *Core[T]) shape(flags []string, sets func(field string) bool, drop func(field string)) (shaping, error) {
 	var s shaping
 	refuse := func(what string, r FlagRule) error {
-		return fmt.Errorf("%s: %w (needs %s)", what, ErrNotEnabled, r.needs())
+		return fmt.Errorf("%s: %w (needs %s)", what, ErrNotEnabled, r.Needs())
 	}
 	for _, r := range c.d.Flags {
-		on := r.on(flags)
+		on := r.On(flags)
 		switch {
 		case r.Effect == FlagTypeAvailable && !on:
 			return s, refuse(c.d.Collection, r)
@@ -927,12 +962,12 @@ func atPath(m map[string]any, path string) (parent map[string]any, key string) {
 // it empty would widen what the request asks for.
 func (c *Core[T]) refuseCleared(m map[string]any, flags []string) error {
 	for _, r := range c.d.Flags {
-		if r.Effect != FlagClearField || !r.on(flags) {
+		if r.Effect != FlagClearField || !r.On(flags) {
 			continue
 		}
 		parent, key := atPath(m, r.Field)
 		if l, ok := parent[key].([]any); ok && len(l) > 0 {
-			return fmt.Errorf("%w: %s must be empty while the tenant feature %s is on", ErrInvalidInput, r.Field, r.needs())
+			return fmt.Errorf("%w: %s must be empty while the tenant feature %s is on", ErrInvalidInput, r.Field, r.Needs())
 		}
 	}
 	return nil
@@ -956,7 +991,7 @@ func (c *Core[T]) refuseClearedPatch(pm map[string]json.RawMessage, flags []stri
 // rule's flags in sh.applied and the field in sh.cleared.
 func (c *Core[T]) clearFlagged(m map[string]any, flags []string, sh *shaping) {
 	for _, r := range c.d.Flags {
-		on := r.on(flags)
+		on := r.On(flags)
 		if !(r.Effect == FlagClearField && on || r.ClearStored && !on) {
 			continue
 		}
@@ -990,7 +1025,7 @@ func (c *Core[T]) applyDefaults(m map[string]any, flags []string, sh *shaping) {
 	for _, f := range c.d.Flags {
 		switch {
 		case f.Effect != FlagIncludeField:
-		case !f.on(flags):
+		case !f.On(flags):
 			gatedOff[f.Field] = true
 		case m[f.Field] == nil:
 			gatedOn = append(gatedOn, f)
@@ -1002,6 +1037,17 @@ func (c *Core[T]) applyDefaults(m map[string]any, flags []string, sh *shaping) {
 			sh.mark(f.deciding(flags)...)
 		}
 	}
+}
+
+// WithDefaults returns the create body obj with the defaults of its unset
+// fields filled in, as Create sends it when no feature flag drops a field.
+func WithDefaults(rules []FieldRule, obj []byte) ([]byte, error) {
+	m, err := decodeObject(obj)
+	if err != nil {
+		return nil, err
+	}
+	fillDefaults(rules, m, nil)
+	return json.Marshal(m)
 }
 
 func fillDefaults(rules []FieldRule, m map[string]any, skip map[string]bool) {
@@ -2032,6 +2078,16 @@ func (ac *AlkiraClient) listPaged(ctx context.Context, uri string, paging Paging
 // listPagedWith is listPaged with filter added to every page query.
 func (ac *AlkiraClient) listPagedWith(ctx context.Context, uri string, paging Paging, filter url.Values) ([]json.RawMessage, error) {
 	var rows []json.RawMessage
+	if paging == PagingUnpaged {
+		raw, err := ac.doGet(ctx, withQuery(uri, filter))
+		if err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(raw, &rows); err != nil {
+			return nil, fmt.Errorf("GET %s: %w", uri, err)
+		}
+		return rows, nil
+	}
 	offset := 0
 	for page := 0; page < maxPages; page++ {
 		data, hits, err := ac.listPage(ctx, uri, offset, pageLimit, filter)

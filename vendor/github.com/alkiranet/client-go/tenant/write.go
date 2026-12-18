@@ -104,8 +104,9 @@ type WriteResult struct {
 	Previous []byte
 	// Absent maps each list field to the removed items it did not hold (Update only).
 	Absent map[string][]any
-	// Unchanged reports an update whose list edits left every list as stored;
-	// no PUT was sent and Body is the stored object.
+	// Unchanged reports a write that changed nothing: an update whose list
+	// edits left every list as stored (no PUT was sent and Body is the stored
+	// object), or a credential delete after which the credential still exists.
 	Unchanged bool
 	// Saved reports a create or update the backend stored, including one
 	// whose async validation FAILED.
@@ -197,10 +198,11 @@ func (e *APIError) matches(sigs []Signature) bool {
 		if s.Code != "" && s.Code != e.Code {
 			continue
 		}
-		if s.FieldCode != "" && !e.hasFieldCode(s.FieldCode) {
-			continue
-		}
-		if s.Message != "" && !strings.Contains(e.Message, s.Message) {
+		if s.FieldCode != "" {
+			if !e.hasFieldError(s.FieldCode, s.Message) {
+				continue
+			}
+		} else if !strings.Contains(e.Message, s.Message) {
 			continue
 		}
 		return true
@@ -208,9 +210,10 @@ func (e *APIError) matches(sigs []Signature) bool {
 	return false
 }
 
-func (e *APIError) hasFieldCode(code string) bool {
+// hasFieldError reports whether an errors[] entry has code and contains message.
+func (e *APIError) hasFieldError(code, message string) bool {
 	for _, fe := range e.Errors {
-		if fe.Code == code {
+		if fe.Code == code && strings.Contains(fe.Message, message) {
 			return true
 		}
 	}
@@ -438,7 +441,7 @@ func (ac *AlkiraClient) doWrite(ctx context.Context, method, uri string, body []
 	}
 	defer drainClose(resp.Body)
 	data, rerr := io.ReadAll(io.LimitReader(resp.Body, maxWriteBody))
-	logf("DEBUG", "client-write(%s) %d RSP: %s", requestId, resp.StatusCode, redactBody(data))
+	logf("DEBUG", "client-write(%s) %d RSP: %s", requestId, resp.StatusCode, redactBody(data, submittedSecrets(body)...))
 
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return nil, newAPIError(method, uri, requestId, resp, data)
@@ -512,7 +515,7 @@ func (ac *AlkiraClient) doGetWith(ctx context.Context, uri string, client func()
 	}
 	defer drainClose(resp.Body)
 	data, rerr := io.ReadAll(io.LimitReader(resp.Body, maxWriteBody))
-	logf("DEBUG", "client-get(%s) %d RSP: %s", requestId, resp.StatusCode, redactBody(data))
+	logf("DEBUG", "client-get(%s) %d RSP: %s", requestId, resp.StatusCode, redactBody(data, secretsFrom(ctx)...))
 
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return nil, newAPIError("GET", uri, requestId, resp, data)

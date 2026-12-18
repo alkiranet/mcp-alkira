@@ -26,7 +26,7 @@
             "type": "array"
           },
           "credentialId": {
-            "description": "Id of a credential stored in the Alkira portal. No tool lists or creates credentials: create the credential in the portal and paste its id here.",
+            "description": "Id of a stored credential; credential_get_all lists credentials, and the Alkira portal or credential_create makes one.",
             "type": "string"
           },
           "customerAsn": {

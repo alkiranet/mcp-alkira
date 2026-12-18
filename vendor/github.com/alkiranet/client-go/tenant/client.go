@@ -207,7 +207,7 @@ func (ac *AlkiraClient) Create(uri string, body []byte) ([]byte, error) {
 	defer response.Body.Close()
 	data, _ := ioutil.ReadAll(response.Body)
 
-	logf("DEBUG", "client-create(%s) %d RSP: %s", requestId, response.StatusCode, redactBody(data))
+	logf("DEBUG", "client-create(%s) %d RSP: %s", requestId, response.StatusCode, redactBody(data, submittedSecrets(body)...))
 
 	if response.StatusCode != 201 && response.StatusCode != 200 {
 		return nil, newHTTPError("client-create("+requestId+")", response.StatusCode, data, nil, fmt.Sprintf("client-create(%s): %d %s.", requestId, response.StatusCode, string(data)))
@@ -295,7 +295,7 @@ func (ac *AlkiraClient) Update(uri string, body []byte) (string, error) {
 	defer response.Body.Close()
 	data, _ := ioutil.ReadAll(response.Body)
 
-	logf("DEBUG", "client-update(%s): %d RSP: %s\n", requestId, response.StatusCode, redactBody(data))
+	logf("DEBUG", "client-update(%s): %d RSP: %s\n", requestId, response.StatusCode, redactBody(data, submittedSecrets(body)...))
 
 	if response.StatusCode != 200 && response.StatusCode != 202 {
 		return "", newHTTPError("client-update("+requestId+")", response.StatusCode, data, nil, fmt.Sprintf("client-update(%s): %d %s", requestId, response.StatusCode, string(data)))

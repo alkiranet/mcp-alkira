@@ -6,6 +6,75 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
+    "description": "Get all Azure virtual network managers of the tenant network. avnmState is the state stored at the last sync with Azure.",
+    "inputSchema": {
+      "properties": {
+        "limit": {
+          "default": "50",
+          "description": "Pagination limit, at most 100",
+          "type": "string"
+        },
+        "offset": {
+          "default": "0",
+          "description": "Pagination offset",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "azure_vnm_get_all"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one Azure virtual network manager by its ID (a string of digits).",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "description": "Id of the Azure virtual network manager (a string of digits).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "azure_vnm_get_by_id"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one Azure virtual network manager by its name; a name that does not exist answers an empty list.",
+    "inputSchema": {
+      "properties": {
+        "name": {
+          "description": "Name of the Azure virtual network manager.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "name": "azure_vnm_get_by_name"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
     "description": "Get all billing tags",
     "inputSchema": {
       "properties": {
@@ -162,6 +231,89 @@
       "type": "object"
     },
     "name": "byoip_get_total"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get all Akamai Prolexic connectors",
+    "inputSchema": {
+      "properties": {
+        "limit": {
+          "default": "50",
+          "description": "Pagination limit",
+          "type": "string"
+        },
+        "offset": {
+          "default": "0",
+          "description": "Pagination offset",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "connector_akamai_prolexic_get_all"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one Akamai Prolexic connector by its ID.",
+    "inputSchema": {
+      "properties": {
+        "connectorId": {
+          "description": "Connector ID.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "connectorId"
+      ],
+      "type": "object"
+    },
+    "name": "connector_akamai_prolexic_get_by_id"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one Akamai Prolexic connector by its name.",
+    "inputSchema": {
+      "properties": {
+        "connectorName": {
+          "description": "Connector Name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "connectorName"
+      ],
+      "type": "object"
+    },
+    "name": "connector_akamai_prolexic_get_by_name"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get total numbers of Akamai Prolexic connectors.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "connector_akamai_prolexic_get_total"
   },
   {
     "annotations": {
@@ -585,6 +737,75 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
+    "description": "Get all Azure vHub connectors of the tenant network, with their CXP, Virtual Hub, size, segment and routing.",
+    "inputSchema": {
+      "properties": {
+        "limit": {
+          "default": "50",
+          "description": "Pagination limit",
+          "type": "string"
+        },
+        "offset": {
+          "default": "0",
+          "description": "Pagination offset",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "connector_azure_vhub_get_all"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one Azure vHub connector by its ID.",
+    "inputSchema": {
+      "properties": {
+        "connectorId": {
+          "description": "Connector ID.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "connectorId"
+      ],
+      "type": "object"
+    },
+    "name": "connector_azure_vhub_get_by_id"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one Azure vHub connector by its name; a name that does not exist answers an empty list.",
+    "inputSchema": {
+      "properties": {
+        "connectorName": {
+          "description": "Connector name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "connectorName"
+      ],
+      "type": "object"
+    },
+    "name": "connector_azure_vhub_get_by_name"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
     "description": "Get all Azure VNET connectors.",
     "inputSchema": {
       "properties": {
@@ -660,6 +881,75 @@
       "type": "object"
     },
     "name": "connector_azure_vnet_get_total"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get all Azure VNet third-party connectors of the tenant network, with their CXP peering gateway attachment, VNet, segment and static routes.",
+    "inputSchema": {
+      "properties": {
+        "limit": {
+          "default": "50",
+          "description": "Pagination limit",
+          "type": "string"
+        },
+        "offset": {
+          "default": "0",
+          "description": "Pagination offset",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "connector_azure_vnet_third_party_get_all"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one Azure VNet third-party connector by its ID.",
+    "inputSchema": {
+      "properties": {
+        "connectorId": {
+          "description": "Connector ID.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "connectorId"
+      ],
+      "type": "object"
+    },
+    "name": "connector_azure_vnet_third_party_get_by_id"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one Azure VNet third-party connector by its name; a name that does not exist answers an empty list.",
+    "inputSchema": {
+      "properties": {
+        "connectorName": {
+          "description": "Connector name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "connectorName"
+      ],
+      "type": "object"
+    },
+    "name": "connector_azure_vnet_third_party_get_by_name"
   },
   {
     "annotations": {
@@ -1318,6 +1608,255 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
+    "description": "Get all Juniper SD-WAN (SSR) connectors",
+    "inputSchema": {
+      "properties": {
+        "limit": {
+          "default": "50",
+          "description": "Pagination limit",
+          "type": "string"
+        },
+        "offset": {
+          "default": "0",
+          "description": "Pagination offset",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "connector_juniper_sdwan_get_all"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one Juniper SD-WAN (SSR) connector by its ID.",
+    "inputSchema": {
+      "properties": {
+        "connectorId": {
+          "description": "Connector ID.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "connectorId"
+      ],
+      "type": "object"
+    },
+    "name": "connector_juniper_sdwan_get_by_id"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one Juniper SD-WAN (SSR) connector by its name.",
+    "inputSchema": {
+      "properties": {
+        "connectorName": {
+          "description": "Connector Name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "connectorName"
+      ],
+      "type": "object"
+    },
+    "name": "connector_juniper_sdwan_get_by_name"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get total numbers of Juniper SD-WAN (SSR) connectors.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "connector_juniper_sdwan_get_total"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get all Lumen Intelligent Gateway connectors. Needs the tenant feature RELEASE-CONNECTOR-LUMEN-INTELLIGENT-GATEWAY-IN-AWS-CXPS.",
+    "inputSchema": {
+      "properties": {
+        "limit": {
+          "default": "50",
+          "description": "Pagination limit",
+          "type": "string"
+        },
+        "offset": {
+          "default": "0",
+          "description": "Pagination offset",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "connector_lumen_intelligent_gateway_get_all"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get one Lumen Intelligent Gateway connector by its ID. Needs the tenant feature RELEASE-CONNECTOR-LUMEN-INTELLIGENT-GATEWAY-IN-AWS-CXPS.",
+    "inputSchema": {
+      "properties": {
+        "connectorId": {
+          "description": "Connector ID.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "connectorId"
+      ],
+      "type": "object"
+    },
+    "name": "connector_lumen_intelligent_gateway_get_by_id"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get one Lumen Intelligent Gateway connector by its name. Needs the tenant feature RELEASE-CONNECTOR-LUMEN-INTELLIGENT-GATEWAY-IN-AWS-CXPS.",
+    "inputSchema": {
+      "properties": {
+        "connectorName": {
+          "description": "Connector Name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "connectorName"
+      ],
+      "type": "object"
+    },
+    "name": "connector_lumen_intelligent_gateway_get_by_name"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get the number of Lumen Intelligent Gateway connectors. Needs the tenant feature RELEASE-CONNECTOR-LUMEN-INTELLIGENT-GATEWAY-IN-AWS-CXPS.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "connector_lumen_intelligent_gateway_get_total"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get all Cisco Meraki SD-WAN connectors",
+    "inputSchema": {
+      "properties": {
+        "limit": {
+          "default": "50",
+          "description": "Pagination limit",
+          "type": "string"
+        },
+        "offset": {
+          "default": "0",
+          "description": "Pagination offset",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "connector_meraki_sdwan_get_all"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one Cisco Meraki SD-WAN connector by its ID.",
+    "inputSchema": {
+      "properties": {
+        "connectorId": {
+          "description": "Connector ID.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "connectorId"
+      ],
+      "type": "object"
+    },
+    "name": "connector_meraki_sdwan_get_by_id"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one Cisco Meraki SD-WAN connector by its name.",
+    "inputSchema": {
+      "properties": {
+        "connectorName": {
+          "description": "Connector Name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "connectorName"
+      ],
+      "type": "object"
+    },
+    "name": "connector_meraki_sdwan_get_by_name"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get total numbers of Cisco Meraki SD-WAN connectors.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "connector_meraki_sdwan_get_total"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
     "description": "Get all Oracle Cloud Infrastructure VCN connectors",
     "inputSchema": {
       "properties": {
@@ -1393,6 +1932,89 @@
       "type": "object"
     },
     "name": "connector_oci_vcn_get_total"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get all Prisma SD-WAN connectors",
+    "inputSchema": {
+      "properties": {
+        "limit": {
+          "default": "50",
+          "description": "Pagination limit",
+          "type": "string"
+        },
+        "offset": {
+          "default": "0",
+          "description": "Pagination offset",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "connector_prisma_sdwan_get_all"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one Prisma SD-WAN connector by its ID.",
+    "inputSchema": {
+      "properties": {
+        "connectorId": {
+          "description": "Connector ID.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "connectorId"
+      ],
+      "type": "object"
+    },
+    "name": "connector_prisma_sdwan_get_by_id"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one Prisma SD-WAN connector by its name.",
+    "inputSchema": {
+      "properties": {
+        "connectorName": {
+          "description": "Connector Name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "connectorName"
+      ],
+      "type": "object"
+    },
+    "name": "connector_prisma_sdwan_get_by_name"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get total numbers of Prisma SD-WAN connectors.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "connector_prisma_sdwan_get_total"
   },
   {
     "annotations": {
@@ -1650,12 +2272,217 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
+    "description": "Get the tenant's credentials, which connectors and services reference by id. Each credential shows only id, name, type, subType, description and expires: secret values, and the plain-text attributes the backend keeps with some types (AWS access key ids and role ARNs, Google Cloud project and client ids, Azure ids), are never returned. Secret values passed to credential_create or credential_update are visible in the conversation transcript and to the model provider, although no tool output shows them; create and replace long-lived cloud secrets in the Alkira portal instead.",
+    "inputSchema": {
+      "properties": {
+        "type": {
+          "description": "Only credentials of this type, such as awsvpc or f5-lb-instance.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "credential_get_all"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get one credential by its id. Each credential shows only id, name, type, subType, description and expires: secret values, and the plain-text attributes the backend keeps with some types (AWS access key ids and role ARNs, Google Cloud project and client ids, Azure ids), are never returned. Secret values passed to credential_create or credential_update are visible in the conversation transcript and to the model provider, although no tool output shows them; create and replace long-lived cloud secrets in the Alkira portal instead.",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "description": "Credential id.",
+          "type": "string"
+        },
+        "type": {
+          "description": "Credential type, such as awsvpc. With it the credential is read by type and id; without it the id is looked up in the tenant's credential list.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "credential_get_by_id"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get the credentials with a name. Names are unique per type only, so more than one credential can match. Each credential shows only id, name, type, subType, description and expires: secret values, and the plain-text attributes the backend keeps with some types (AWS access key ids and role ARNs, Google Cloud project and client ids, Azure ids), are never returned. Secret values passed to credential_create or credential_update are visible in the conversation transcript and to the model provider, although no tool output shows them; create and replace long-lived cloud secrets in the Alkira portal instead.",
+    "inputSchema": {
+      "properties": {
+        "name": {
+          "description": "Credential name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "name": "credential_get_by_name"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
     "description": "Get all CXPs (Cloud Exchange Point). Each CXP is uniquely defined by cloud provider (`provider` field) and cloud provider region (`providerRegion` field).",
     "inputSchema": {
       "properties": {},
       "type": "object"
     },
     "name": "cxp_get_all"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get all flow collectors of the tenant network. Rows marked for deletion are listed too (docState MARKED_FOR_DELETION).",
+    "inputSchema": {
+      "properties": {
+        "limit": {
+          "default": "50",
+          "description": "Pagination limit, at most 100",
+          "type": "string"
+        },
+        "offset": {
+          "default": "0",
+          "description": "Pagination offset",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "flow_collector_get_all"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one flow collector by its ID (a string of digits).",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "description": "Id of the flow collector (a string of digits).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "flow_collector_get_by_id"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one flow collector by its name; a name that does not exist answers an empty list.",
+    "inputSchema": {
+      "properties": {
+        "name": {
+          "description": "Name of the flow collector.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "name": "flow_collector_get_by_name"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get all direct inter-connector communication groups of the tenant network.",
+    "inputSchema": {
+      "properties": {
+        "limit": {
+          "default": "50",
+          "description": "Pagination limit, at most 100",
+          "type": "string"
+        },
+        "offset": {
+          "default": "0",
+          "description": "Pagination offset",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "group_direct_inter_connector_get_all"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one direct inter-connector communication group by its ID (a string of digits).",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "description": "Id of the direct inter-connector communication group (a string of digits).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "group_direct_inter_connector_get_by_id"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one direct inter-connector communication group by its name; a name that does not exist answers an empty list.",
+    "inputSchema": {
+      "properties": {
+        "name": {
+          "description": "Name of the direct inter-connector communication group.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "name": "group_direct_inter_connector_get_by_name"
   },
   {
     "annotations": {
@@ -1763,6 +2590,53 @@
       "type": "object"
     },
     "name": "health_connector_instance_get_by_id"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get all health probes of the tenant network. HTTP headers and the password in parameters.uri are masked.",
+    "inputSchema": {
+      "properties": {
+        "limit": {
+          "default": "50",
+          "description": "Pagination limit, at most 100",
+          "type": "string"
+        },
+        "offset": {
+          "default": "0",
+          "description": "Pagination offset",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "health_probe_get_all"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one health probe by its ID (a UUID).",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "description": "Id of the health probe (a UUID).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "health_probe_get_by_id"
   },
   {
     "annotations": {
@@ -1893,6 +2767,53 @@
       "type": "object"
     },
     "name": "internet_application_get_total"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get all IP reservations of the tenant network. The whole list is returned whatever offset and limit say.",
+    "inputSchema": {
+      "properties": {
+        "limit": {
+          "default": "50",
+          "description": "Pagination limit, at most 100",
+          "type": "string"
+        },
+        "offset": {
+          "default": "0",
+          "description": "Pagination offset",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "ip_reservation_get_all"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one IP reservation by its ID (a UUID).",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "description": "Id of the IP reservation (a UUID).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "ip_reservation_get_by_id"
   },
   {
     "annotations": {
@@ -2531,6 +3452,133 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
+    "description": "Get all Lumen Intelligent Gateways: name, tier, state, billing account, Lumen native id and the ids of the connectors that use each. Gateways are ordered, changed and deleted in the portal only. Needs the tenant feature RELEASE-CONNECTOR-LUMEN-INTELLIGENT-GATEWAY-IN-AWS-CXPS.",
+    "inputSchema": {
+      "properties": {
+        "limit": {
+          "default": "50",
+          "description": "Pagination limit, at most 100",
+          "type": "string"
+        },
+        "offset": {
+          "default": "0",
+          "description": "Pagination offset",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "lumen_intelligent_gateway_get_all"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get one Lumen Intelligent Gateway by its ID. Gateways are ordered, changed and deleted in the portal only. Needs the tenant feature RELEASE-CONNECTOR-LUMEN-INTELLIGENT-GATEWAY-IN-AWS-CXPS.",
+    "inputSchema": {
+      "properties": {
+        "lumenIntelligentGatewayId": {
+          "description": "Lumen Intelligent Gateway ID.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "lumenIntelligentGatewayId"
+      ],
+      "type": "object"
+    },
+    "name": "lumen_intelligent_gateway_get_by_id"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get the Lumen Intelligent Gateway with this exact name, as a list of zero or one gateway. Gateways are ordered, changed and deleted in the portal only. Needs the tenant feature RELEASE-CONNECTOR-LUMEN-INTELLIGENT-GATEWAY-IN-AWS-CXPS.",
+    "inputSchema": {
+      "properties": {
+        "lumenIntelligentGatewayName": {
+          "description": "Lumen Intelligent Gateway name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "lumenIntelligentGatewayName"
+      ],
+      "type": "object"
+    },
+    "name": "lumen_intelligent_gateway_get_by_name"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get the number of Lumen Intelligent Gateways. Gateways are ordered, changed and deleted in the portal only. Needs the tenant feature RELEASE-CONNECTOR-LUMEN-INTELLIGENT-GATEWAY-IN-AWS-CXPS.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "lumen_intelligent_gateway_get_total"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "List the free /26 loopback subnets a new Lumen Intelligent Gateway connector can take as loopbackPrefix. Needs the tenant feature RELEASE-CONNECTOR-LUMEN-INTELLIGENT-GATEWAY-IN-AWS-CXPS.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "lumen_intelligent_gateway_loopback_subnets"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "List the Lumen on-ramp regions of an AWS CXP: the values a Lumen Intelligent Gateway connector instance takes as onRampRegion. The backend reads them from Lumen on each call; it answers 424 when Lumen fails or does not answer, and 400 for a CXP that is not on AWS. Needs the tenant feature RELEASE-CONNECTOR-LUMEN-INTELLIGENT-GATEWAY-IN-AWS-CXPS.",
+    "inputSchema": {
+      "properties": {
+        "cxp": {
+          "description": "CXP name, such as US-WEST.",
+          "type": "string"
+        },
+        "limit": {
+          "description": "Pagination limit, at most 100; 100 when left out",
+          "type": "string"
+        },
+        "offset": {
+          "description": "Pagination offset, 0 when left out",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cxp"
+      ],
+      "type": "object"
+    },
+    "name": "lumen_intelligent_gateway_on_ramp_regions"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
     "description": "Get all alerts with optional filter 'status' or 'type', or 'priority'",
     "inputSchema": {
       "properties": {
@@ -2742,6 +3790,207 @@
       "type": "object"
     },
     "name": "peering_gateway_aws_tgw_get_by_id"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get all CXP peering gateway attachments (customer Azure VNets peered with a CXP peering gateway) of the tenant network; the backend returns the whole list in one response, without paging. An Azure VNet third-party connector uses one ACTIVE attachment by its id.",
+    "inputSchema": {
+      "properties": {
+        "peeringGatewayId": {
+          "description": "Only attachments of this CXP peering gateway ID.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "peering_gateway_cxp_attachment_get_all"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one CXP peering gateway attachment by its ID; a missing ID answers an empty result.",
+    "inputSchema": {
+      "properties": {
+        "attachmentId": {
+          "description": "Attachment ID.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "attachmentId"
+      ],
+      "type": "object"
+    },
+    "name": "peering_gateway_cxp_attachment_get_by_id"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one CXP peering gateway attachment by its name; a name that does not exist answers an empty list.",
+    "inputSchema": {
+      "properties": {
+        "attachmentName": {
+          "description": "Attachment name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "attachmentName"
+      ],
+      "type": "object"
+    },
+    "name": "peering_gateway_cxp_attachment_get_by_name"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get all CXP peering gateways of the tenant network, with their CXP, cloud provider and region, segment and state.",
+    "inputSchema": {
+      "properties": {
+        "limit": {
+          "default": "50",
+          "description": "Pagination limit",
+          "type": "string"
+        },
+        "offset": {
+          "default": "0",
+          "description": "Pagination offset",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "peering_gateway_cxp_get_all"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one CXP peering gateway by its ID; a missing ID answers an empty result.",
+    "inputSchema": {
+      "properties": {
+        "peeringGatewayId": {
+          "description": "Peering gateway ID.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "peeringGatewayId"
+      ],
+      "type": "object"
+    },
+    "name": "peering_gateway_cxp_get_by_id"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one CXP peering gateway by its name; a name that does not exist answers an empty list.",
+    "inputSchema": {
+      "properties": {
+        "peeringGatewayName": {
+          "description": "Peering gateway name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "peeringGatewayName"
+      ],
+      "type": "object"
+    },
+    "name": "peering_gateway_cxp_get_by_name"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get all inter-CXP route policies of the tenant network. Rows marked for deletion are listed too (docState MARKED_FOR_DELETION).",
+    "inputSchema": {
+      "properties": {
+        "limit": {
+          "default": "50",
+          "description": "Pagination limit, at most 100",
+          "type": "string"
+        },
+        "offset": {
+          "default": "0",
+          "description": "Pagination offset",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "policy_inter_cxp_route_get_all"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one inter-CXP route policy by its ID (a string of digits).",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "description": "Id of the inter-CXP route policy (a string of digits).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "policy_inter_cxp_route_get_by_id"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one inter-CXP route policy by its name; a name that does not exist answers an empty list.",
+    "inputSchema": {
+      "properties": {
+        "name": {
+          "description": "Name of the inter-CXP route policy.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "name": "policy_inter_cxp_route_get_by_name"
   },
   {
     "annotations": {
@@ -3695,6 +4944,75 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
+    "description": "Get all BlueCat services of the tenant network, with their CXP, segment, anycast settings and BDDS and Edge instances.",
+    "inputSchema": {
+      "properties": {
+        "limit": {
+          "default": "50",
+          "description": "Pagination limit",
+          "type": "string"
+        },
+        "offset": {
+          "default": "0",
+          "description": "Pagination offset",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "service_bluecat_get_all"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one BlueCat service by its ID.",
+    "inputSchema": {
+      "properties": {
+        "serviceId": {
+          "description": "Service ID.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serviceId"
+      ],
+      "type": "object"
+    },
+    "name": "service_bluecat_get_by_id"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one BlueCat service by its name; a name that does not exist answers an empty list.",
+    "inputSchema": {
+      "properties": {
+        "serviceName": {
+          "description": "Service name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serviceName"
+      ],
+      "type": "object"
+    },
+    "name": "service_bluecat_get_by_name"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
     "description": "Get all Check Point firewall services",
     "inputSchema": {
       "properties": {
@@ -3936,6 +5254,75 @@
       "type": "object"
     },
     "name": "service_f5_lb_get_total"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get all F5 vServer endpoints of the tenant network, with their F5 service, instances, type, segment, protocol and ports.",
+    "inputSchema": {
+      "properties": {
+        "limit": {
+          "default": "50",
+          "description": "Pagination limit",
+          "type": "string"
+        },
+        "offset": {
+          "default": "0",
+          "description": "Pagination offset",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "service_f5_vserver_endpoint_get_all"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one F5 vServer endpoint by its ID.",
+    "inputSchema": {
+      "properties": {
+        "endpointId": {
+          "description": "Endpoint ID.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "endpointId"
+      ],
+      "type": "object"
+    },
+    "name": "service_f5_vserver_endpoint_get_by_id"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one F5 vServer endpoint by its name; a name that does not exist answers an empty list.",
+    "inputSchema": {
+      "properties": {
+        "endpointName": {
+          "description": "Endpoint name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "endpointName"
+      ],
+      "type": "object"
+    },
+    "name": "service_f5_vserver_endpoint_get_by_name"
   },
   {
     "annotations": {
@@ -4466,6 +5853,133 @@
       "type": "object"
     },
     "name": "tenant_resource_usages"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get all user groups of the tenant. Members are not listed; refCount counts the remote access templates that use a group.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "user_group_get_all"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one user group by its ID (a UUID).",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "description": "Id of the user group (a UUID).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "user_group_get_by_id"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one user group by its name; a name that does not exist answers an empty list.",
+    "inputSchema": {
+      "properties": {
+        "name": {
+          "description": "Name of the user group.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "name": "user_group_get_by_name"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get all zero trust access constraints of the tenant. A zero trust access profile names constraints.",
+    "inputSchema": {
+      "properties": {
+        "limit": {
+          "default": "50",
+          "description": "Pagination limit, at most 100",
+          "type": "string"
+        },
+        "offset": {
+          "default": "0",
+          "description": "Pagination offset",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "zta_constraint_get_all"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one zero trust access constraint by its ID (a UUID).",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "description": "Id of the zero trust access constraint (a UUID).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "zta_constraint_get_by_id"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Get details of one zero trust access constraint by its name; a name that does not exist answers an empty list.",
+    "inputSchema": {
+      "properties": {
+        "name": {
+          "description": "Name of the zero trust access constraint.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "name": "zta_constraint_get_by_name"
   },
   {
     "annotations": {

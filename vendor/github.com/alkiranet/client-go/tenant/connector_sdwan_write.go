@@ -18,6 +18,12 @@ var (
 		{Status: 400, Code: "AK000002", Message: "associated with"},
 		{Status: 409, Code: "AK000001", Message: "is still referred externally"},
 	}
+	// connectorPolicyInUse is the DELETE answer while a policy uses the
+	// connector's implicit group (ConnectorServiceImpl.java:2678-2680, :2826).
+	connectorPolicyInUse = []Signature{
+		{Status: 400, Code: "AK000002", Message: "is being used by a policy"},
+		{Status: 400, Code: "AK000002", Message: "is matched by inter-CXP route policy"},
+	}
 	sdwanDuplicate = []Signature{
 		{Status: 400, FieldCode: "constraint.notunique"},
 		{Status: 400, FieldCode: "connector.00000003"},
