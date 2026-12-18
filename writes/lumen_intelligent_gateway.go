@@ -1,9 +1,113 @@
 package writes
 
 import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+
 	ak "github.com/alkiranet/client-go/tenant"
 	"github.com/alkiranet/mcp-alkira/handlers"
 )
+
+// LumenIntelligentGateway is the Lumen Intelligent Gateway write family (TPS
+// /lumen-intelligent-gateways). Its writes are not staged: the backend
+// orders, changes and deletes the gateway in Lumen while it answers. The
+// create places a billable order, so it takes two steps as delete does, and
+// client-go sends its POST once.
+var LumenIntelligentGateway = handlers.WriteFamily[ak.LumenIntelligentGatewayConfig]{
+	Name:       "lumen_intelligent_gateway",
+	Noun:       "Lumen Intelligent Gateway",
+	Descriptor: ak.LumenIntelligentGatewayDescriptor(),
+	// The backend poller moves state and sets nativeId after a create.
+	Volatile:          []string{"state", "nativeId"},
+	AtOnce:            handlers.LiveWrite("Lumen"),
+	InUse:             lumenGatewayInUse,
+	CreateDestructive: true,
+	DeleteNow:         "asks Lumen to delete the gateway at once and cannot be undone; the gateway shows state DELETING until Lumen finishes.",
+	ProvisionNote:     "no effect; the gateway is not provisioned from the portal.",
+	CreateNote: "This places a billable order with Lumen at once, under the Lumen billing account billingAccountNumber or, when it is left out, the tenant's default Lumen billing account; nothing is staged and no provision is needed. " +
+		"The preview names the billing account, the tier and what is billed. " +
+		"The order is sent once and never resent: if its response is lost the outcome is unknown, so read lumen_intelligent_gateway_get_by_name before creating it again. " +
+		"name is 1 to 32 of A-Z a-z 0-9 _ ' - and space, and cannot change later. tier sets the bandwidth the gateway's connectors share. billingAccountNumber cannot change after create.",
+	UpdateNote: "The backend sends a tier or description change to Lumen at once; nothing is staged. name and billingAccountNumber cannot change. " +
+		"The gateway must be PROVISIONED in Lumen. A lower tier is refused while the gateway's connectors use more bandwidth than it allows.",
+	DeleteNote: "The backend refuses the delete while a connector or a Lumen interface uses the gateway, " +
+		"and for a gateway created in Lumen Connect (external true).",
+	CreateConfirm: &handlers.CreateConfirm{
+		System:  "Lumen",
+		Resolve: lumenGatewayResolve,
+		Preview: []string{
+			"Region: none; a gateway has no region of its own. Its connectors attach AWS CXPs to it through Lumen on-ramp regions.",
+			"Billable: yes. The create places an order with Lumen under this billing account.",
+			"Live at once: yes. The backend sends the order to Lumen while it answers; nothing is staged and no provision is needed, and the order cannot be withdrawn by this tool once sent. Deleting the gateway later is a separate Lumen order.",
+			"Sent once: the order is never resent. If its response is lost, read lumen_intelligent_gateway_get_by_name before creating it again.",
+		},
+		Created: lumenGatewayCreated,
+		Lost: "The create of Lumen Intelligent Gateway %[1]q was sent, but its response was lost, so the outcome is unknown: Lumen may have taken the billable order. " +
+			"Do not create it again. Read it with lumen_intelligent_gateway_get_by_name and name %[1]q first; a gateway in state PENDING is still being confirmed with Lumen, and only when no gateway of that name is listed was nothing ordered.",
+	},
+}
+
+// lumenGatewayResolve names the billing account the order bills to and the
+// tier. The account is bound to the code, so a change of the tenant default
+// between preview and create refuses the code.
+func lumenGatewayResolve(ctx context.Context, client *ak.AlkiraClient, body []byte) ([]string, string, error) {
+	var b ak.LumenIntelligentGatewayConfig
+	if err := json.Unmarshal(body, &b); err != nil {
+		return nil, "", err
+	}
+	var account, line string
+	if b.BillingAccountNumber != nil && *b.BillingAccountNumber != "" {
+		account = *b.BillingAccountNumber
+		line = fmt.Sprintf("%s (from billingAccountNumber; the backend refuses an account that is not one of this tenant's Lumen billing accounts)", account)
+	} else {
+		def, err := client.LumenDefaultBillingAccount(ctx)
+		switch {
+		case err != nil:
+			return nil, "", fmt.Errorf("the tenant's default Lumen billing account could not be read (%v); set billingAccountNumber in the body to name the account", err)
+		case def == "":
+			return nil, "", fmt.Errorf("the tenant has no default Lumen billing account; set billingAccountNumber in the body, or choose a default in the portal settings")
+		}
+		account = def
+		line = fmt.Sprintf("%s (the tenant's default Lumen billing account, since billingAccountNumber is left out)", def)
+	}
+	return []string{
+		"Billing account: " + line + ".",
+		"Tier (size): " + b.Tier + ".",
+	}, "billingAccount=" + account, nil
+}
+
+// lumenGatewayCreated reads the state of the created gateway: on a Lumen
+// timeout the backend answers with the gateway PENDING and no native id and
+// keeps checking with Lumen (LumenIntelligentGatewayServiceImpl.java:302-309).
+func lumenGatewayCreated(body []byte) string {
+	var g ak.LumenIntelligentGatewayConfig
+	if json.Unmarshal(body, &g) != nil {
+		return ""
+	}
+	state := g.State
+	if state == "" {
+		state = "none"
+	}
+	if g.NativeID == "" {
+		return fmt.Sprintf("Lumen has not confirmed the order yet (state %s); the backend keeps checking with Lumen. Read it with lumen_intelligent_gateway_get_by_id; do not create it again.", state)
+	}
+	return fmt.Sprintf("Lumen took the order (Lumen id %s, state %s).", g.NativeID, state)
+}
+
+// lumenGatewayInUse names the connectors the stored gateway lists.
+func lumenGatewayInUse(raw []byte) string {
+	var g ak.LumenIntelligentGatewayConfig
+	if json.Unmarshal(raw, &g) != nil || len(g.ConnectorIDs) == 0 {
+		return ""
+	}
+	ids := make([]string, len(g.ConnectorIDs))
+	for i, id := range g.ConnectorIDs {
+		ids[i] = fmt.Sprint(id)
+	}
+	return "Lumen Intelligent Gateway connectors with ids " + strings.Join(ids, ", ")
+}
 
 // ConnectorLumenIntelligentGateway is the Lumen Intelligent Gateway
 // connector write family (TPS /lumen-intelligent-gateway-connectors): a

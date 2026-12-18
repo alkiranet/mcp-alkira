@@ -3452,7 +3452,7 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
-    "description": "Get all Lumen Intelligent Gateways: name, tier, state, billing account, Lumen native id and the ids of the connectors that use each. Gateways are ordered, changed and deleted in the portal only. Needs the tenant feature RELEASE-CONNECTOR-LUMEN-INTELLIGENT-GATEWAY-IN-AWS-CXPS.",
+    "description": "Get all Lumen Intelligent Gateways: name, tier, state, billing account, Lumen native id and the ids of the connectors that use each. Needs the tenant feature RELEASE-CONNECTOR-LUMEN-INTELLIGENT-GATEWAY-IN-AWS-CXPS.",
     "inputSchema": {
       "properties": {
         "limit": {
@@ -3477,7 +3477,7 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
-    "description": "Get one Lumen Intelligent Gateway by its ID. Gateways are ordered, changed and deleted in the portal only. Needs the tenant feature RELEASE-CONNECTOR-LUMEN-INTELLIGENT-GATEWAY-IN-AWS-CXPS.",
+    "description": "Get one Lumen Intelligent Gateway by its ID. Needs the tenant feature RELEASE-CONNECTOR-LUMEN-INTELLIGENT-GATEWAY-IN-AWS-CXPS.",
     "inputSchema": {
       "properties": {
         "lumenIntelligentGatewayId": {
@@ -3499,7 +3499,7 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
-    "description": "Get the Lumen Intelligent Gateway with this exact name, as a list of zero or one gateway. Gateways are ordered, changed and deleted in the portal only. Needs the tenant feature RELEASE-CONNECTOR-LUMEN-INTELLIGENT-GATEWAY-IN-AWS-CXPS.",
+    "description": "Get the Lumen Intelligent Gateway with this exact name, as a list of zero or one gateway. Use it after a lost create response: a gateway in state PENDING is still being confirmed with Lumen. Needs the tenant feature RELEASE-CONNECTOR-LUMEN-INTELLIGENT-GATEWAY-IN-AWS-CXPS.",
     "inputSchema": {
       "properties": {
         "lumenIntelligentGatewayName": {
@@ -3521,7 +3521,7 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
-    "description": "Get the number of Lumen Intelligent Gateways. Gateways are ordered, changed and deleted in the portal only. Needs the tenant feature RELEASE-CONNECTOR-LUMEN-INTELLIGENT-GATEWAY-IN-AWS-CXPS.",
+    "description": "Get the number of Lumen Intelligent Gateways. Needs the tenant feature RELEASE-CONNECTOR-LUMEN-INTELLIGENT-GATEWAY-IN-AWS-CXPS.",
     "inputSchema": {
       "properties": {},
       "type": "object"

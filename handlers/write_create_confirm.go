@@ -14,14 +14,17 @@ import (
 )
 
 // CreateConfirm describes the two-step create of a family whose create acts
-// outside Alkira at once, such as a build request sent to AWS.
+// outside Alkira at once, such as a build request sent to AWS or an order
+// placed with Lumen.
 //
 // Without confirmCode the create sends no write: it validates the body,
 // checks the tenant feature and returns a preview with a confirmation code.
 // With the code it sends the create. The code is signed as a delete code is,
 // over the tenant, the family's create tool, the object's name and a hash of
 // the request body, so a code is refused when the body changed since the
-// preview.
+// preview. With Resolve set, the hash also covers the values Resolve read
+// outside the body; they are read again before the create is sent, so a code
+// is refused when any of them changed too.
 //
 // No server state is kept, so a code stays valid until it expires. A second
 // create with the same code is refused by the duplicate-name check that runs
@@ -32,6 +35,18 @@ type CreateConfirm struct {
 	// System names the external system the create acts on, such as AWS; a
 	// failed create tells the caller to look there too.
 	System string
+	// Resolve, when set, returns preview lines read outside the validated
+	// create body, such as the account an order bills to, and the values
+	// they resolved. An error refuses the preview, and the create, with
+	// nothing sent.
+	Resolve func(ctx context.Context, client *ak.AlkiraClient, body []byte) (lines []string, resolved string, err error)
+	// Created, when set, returns a sentence about the created object, read
+	// from the response body, for the create result; "" adds none.
+	Created func(body []byte) string
+	// Lost, when set, is the text of a create whose response was lost, for a
+	// family whose descriptor sends the create once (CreateOnce); %[1]q is
+	// the object's name.
+	Lost string
 }
 
 // CreateConfirmNote is the description sentence of a two-step create.
@@ -71,7 +86,7 @@ func (w writeCall[T]) createCode(ctx context.Context, client *ak.AlkiraClient, a
 		if res := w.typeAvailable(ctx, client); res != nil {
 			return "", res
 		}
-		return "", w.createPreview(client, raw, name)
+		return "", w.createPreview(ctx, client, raw, name)
 	}
 	if err := w.p.confirm.CheckSignature(code, tenantOf(client), w.createTool(), name); err != nil {
 		return "", w.createConfirmRefusal(err)
@@ -88,15 +103,40 @@ func confirmCodeArg(args map[string]any) (string, *mcp.CallToolResult) {
 	return code, nil
 }
 
-func (w writeCall[T]) createPreview(client *ak.AlkiraClient, raw []byte, name string) *mcp.CallToolResult {
-	state, err := confirm.StateHash(raw, nil)
+// resolve runs CreateConfirm.Resolve, when set.
+func (w writeCall[T]) resolve(ctx context.Context, client *ak.AlkiraClient, raw []byte) ([]string, string, error) {
+	if w.f.CreateConfirm.Resolve == nil {
+		return nil, "", nil
+	}
+	return w.f.CreateConfirm.Resolve(ctx, client, raw)
+}
+
+// createState hashes the create body, together with the values Resolve read
+// when the family has one.
+func (w writeCall[T]) createState(raw []byte, resolved string) ([32]byte, error) {
+	if w.f.CreateConfirm.Resolve == nil {
+		return confirm.StateHash(raw, nil)
+	}
+	b, err := json.Marshal(map[string]any{"body": json.RawMessage(raw), "resolved": resolved})
+	if err != nil {
+		return [32]byte{}, err
+	}
+	return confirm.StateHash(b, nil)
+}
+
+func (w writeCall[T]) createPreview(ctx context.Context, client *ak.AlkiraClient, raw []byte, name string) *mcp.CallToolResult {
+	lines, resolved, err := w.resolve(ctx, client, raw)
+	if err != nil {
+		return refuse("not_sent", fmt.Sprintf("No create preview for %s%s, nothing was sent: %v", w.f.Noun, quoted(name), err))
+	}
+	state, err := w.createState(raw, resolved)
 	if err != nil {
 		return invalidArgs(err)
 	}
 	code, exp := w.p.confirm.Issue(tenantOf(client), w.createTool(), name, state)
 	var out strings.Builder
 	fmt.Fprintf(&out, "Create preview for %s%s. Nothing was sent.\n", w.f.Noun, quoted(name))
-	for _, l := range w.f.CreateConfirm.Preview {
+	for _, l := range append(lines, w.f.CreateConfirm.Preview...) {
 		out.WriteString(l + "\n")
 	}
 	fmt.Fprintf(&out, "To create it, call %s with the same body and confirmCode %s before %s.\n",
@@ -111,10 +151,14 @@ func (w writeCall[T]) createPreview(client *ak.AlkiraClient, raw []byte, name st
 	return mcp.NewToolResultText(out.String())
 }
 
-// checkCreateCode checks code against the body; nil means the create may be
-// sent.
-func (w writeCall[T]) checkCreateCode(client *ak.AlkiraClient, code string, raw []byte) *mcp.CallToolResult {
-	state, err := confirm.StateHash(raw, nil)
+// checkCreateCode reads the Resolve values again and checks code against
+// them and the body; nil means the create may be sent.
+func (w writeCall[T]) checkCreateCode(ctx context.Context, client *ak.AlkiraClient, code string, raw []byte) *mcp.CallToolResult {
+	_, resolved, err := w.resolve(ctx, client, raw)
+	if err != nil {
+		return refuse("not_sent", fmt.Sprintf("The create of %s%s was not sent, nothing changed: %v", w.f.Noun, quoted(w.nameOf(raw)), err))
+	}
+	state, err := w.createState(raw, resolved)
 	if err != nil {
 		return invalidArgs(err)
 	}
@@ -130,7 +174,7 @@ func (w writeCall[T]) createConfirmRefusal(err error) *mcp.CallToolResult {
 	case errors.Is(err, confirm.ErrExpired):
 		return refuse(RefusalConfirmExpired, "confirmation code expired; "+again)
 	case errors.Is(err, confirm.ErrStale):
-		return refuse(RefusalConfirmStale, "The confirmation code does not match this request: the body changed since the preview; review the new preview: "+again+".")
+		return refuse(RefusalConfirmStale, "The confirmation code does not match this request: the body, or a value the preview showed, changed since the preview; review the new preview: "+again+".")
 	}
 	return refuse(RefusalConfirmMismatch, "The confirmation code does not match this request (it was issued for another body, name, tool or tenant); "+again+".")
 }
@@ -149,4 +193,27 @@ func (w writeCall[T]) checkSystem(res *mcp.CallToolResult, err error) *mcp.CallT
 		return res
 	}
 	return addNote(res, fmt.Sprintf("The backend may have acted before it failed. Check %s_get_all and %s for it before creating it again.", w.f.Name, cc.System))
+}
+
+// createLost reports a create whose response was lost, for a family with
+// CreateConfirm.Lost: client-go sent it once and did not look it up, so the
+// outcome stays unknown.
+func (w writeCall[T]) createLost(oe *ak.OutcomeError, name string) *mcp.CallToolResult {
+	text := fmt.Sprintf(w.f.CreateConfirm.Lost, name)
+	if oe.Err != nil {
+		text += fmt.Sprintf(" (%v)", oe.Err)
+	}
+	return refuse("outcome_unknown", text)
+}
+
+// createdNote is the CreateConfirm.Created sentence of a create result, or "".
+func (w writeCall[T]) createdNote(body []byte) string {
+	cc := w.f.CreateConfirm
+	if cc == nil || cc.Created == nil {
+		return ""
+	}
+	if note := cc.Created(body); note != "" {
+		return " " + note
+	}
+	return ""
 }

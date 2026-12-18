@@ -276,14 +276,18 @@ func (c *Core[T]) Create(ctx context.Context, obj *T, opts WriteOptions) (*T, *W
 		return nil, nil, err
 	}
 
-	res, err := c.ac.doWrite(ctx, "POST", withQuery(c.d.collectionURI(c.ac), sh.query()), body)
+	post := c.ac.doWrite
+	if c.d.CreateOnce {
+		post = c.ac.doWriteOnce
+	}
+	res, err := post(ctx, "POST", withQuery(c.d.collectionURI(c.ac), sh.query()), body)
 	if err != nil {
 		if !lostResponse(err, "POST") {
 			return nil, nil, c.classify("POST", err)
 		}
 		oe := &OutcomeError{Method: "POST", Outcome: OutcomeUnknown, Err: err,
 			FlagsApplied: sh.flags(true), FieldsDropped: sh.dropped, FieldsCleared: sh.cleared}
-		if key == "" {
+		if key == "" || c.d.CreateOnce {
 			return nil, nil, oe
 		}
 		cctx, ccancel := confirmContext(ctx)

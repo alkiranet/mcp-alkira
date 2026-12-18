@@ -9,10 +9,9 @@ import (
 	"github.com/mark3labs/mcp-go/server"
 )
 
-// The Lumen Intelligent Gateway and connector read tools, and the connector
-// write tools. Gateways have no write tool: each gateway create, update and
-// delete places, changes or cancels a billable Lumen order at once, so they
-// stay in the portal.
+// The Lumen Intelligent Gateway and connector read and write tools. The
+// gateway create places a billable Lumen order and takes two steps
+// (handlers.CreateConfirm).
 func init() {
 	readToolSets = append(readToolSets, func(srv *server.MCPServer, get handlers.ClientProvider, _ []handlers.WriteOption) error {
 		gated := func(h func(*ak.AlkiraClient) handlers.ToolHandler) func(*ak.AlkiraClient) handlers.ToolHandler {
@@ -35,5 +34,8 @@ func init() {
 		}
 		return nil
 	})
-	writeFamilies = append(writeFamilies, family(writes.ConnectorLumenIntelligentGateway))
+	writeFamilies = append(writeFamilies,
+		family(writes.LumenIntelligentGateway),
+		family(writes.ConnectorLumenIntelligentGateway),
+	)
 }
