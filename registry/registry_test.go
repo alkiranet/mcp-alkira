@@ -245,6 +245,60 @@ func TestRegister_TenantNetworkSummary_HTTP(t *testing.T) {
 	}
 }
 
+func TestRegister_RouteGetCount_HTTP(t *testing.T) {
+	cases := []struct {
+		name, recvType, wantRecv string
+	}{
+		{"default counts every received route", "", "received"},
+		{"overlap is sent as ALL_OVERLAP", "overlap", "ALL_OVERLAP"},
+		{"high churn", "HIGH_CHURN", "HIGH_CHURN"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client, seen := fakePortal(t, map[string]string{
+				"/api/tenantnetworks/7/route-count": `{"count":4621}`,
+			})
+			args := map[string]any{}
+			if tc.recvType != "" {
+				args["routeRecvType"] = tc.recvType
+			}
+			res := callTool(t, newServer(providerFor(client)), "route_get_count", args)
+			if res.IsError {
+				t.Fatalf("unexpected tool error: %s", res.Content[0].Text)
+			}
+			if text := res.Content[0].Text; !strings.Contains(text, "4621") || !strings.Contains(text, `"tenantNetworkId":7`) {
+				t.Fatalf("unexpected body: %s", text)
+			}
+			qs := seen.getQueries()
+			if len(qs) != 1 || qs[0].Get("routeRecvType") != tc.wantRecv || qs[0].Get("type") != "received" {
+				t.Fatalf("queries = %v", qs)
+			}
+		})
+	}
+
+	t.Run("advertised routes are refused without a request", func(t *testing.T) {
+		client, seen := fakePortal(t, map[string]string{})
+		res := callTool(t, newServer(providerFor(client)), "route_get_count", map[string]any{"type": "advertised"})
+		if !res.IsError || !strings.Contains(res.Content[0].Text, "route_get_all") {
+			t.Fatalf("want advertised error, got %+v", res)
+		}
+		if paths := seen.get(); len(paths) != 0 {
+			t.Fatalf("requests = %v", paths)
+		}
+	})
+
+	t.Run("a value the server cannot count is refused without a request", func(t *testing.T) {
+		client, seen := fakePortal(t, map[string]string{})
+		res := callTool(t, newServer(providerFor(client)), "route_get_count", map[string]any{"routeRecvType": "ORIGINAL"})
+		if !res.IsError || !strings.Contains(res.Content[0].Text, "routeRecvType must be") {
+			t.Fatalf("want routeRecvType error, got %+v", res)
+		}
+		if paths := seen.get(); len(paths) != 0 {
+			t.Fatalf("requests = %v", paths)
+		}
+	})
+}
+
 func TestRegister_Annotations(t *testing.T) {
 	var res struct {
 		Tools []struct {
