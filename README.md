@@ -128,12 +128,14 @@ which one applies:
   the change applies at once inside Alkira. There is nothing to
   provision.
 * **Live** (`azure_vnm`, `peering_gateway_cxp`, `peering_gateway_aws_tgw`,
-  `peering_gateway_aws_tgw_attachment`): a create or a delete acts in
-  Azure or AWS at once. So does an update of an `azure_vnm` or a
-  `peering_gateway_aws_tgw`, and an update of a Direct Connect gateway
-  attachment can. An update of a `peering_gateway_cxp` or of any other
-  attachment applies at once inside Alkira. There is nothing to
-  provision.
+  `peering_gateway_aws_tgw_attachment`, `lumen_intelligent_gateway`): a
+  create or a delete acts in Azure, AWS or Lumen at once. A
+  `lumen_intelligent_gateway_create` places a billable Lumen order; it is
+  sent once and never retried. An update of an `azure_vnm`, a
+  `peering_gateway_aws_tgw` or a `lumen_intelligent_gateway` also acts at
+  once, and an update of a Direct Connect gateway attachment can. An
+  update of a `peering_gateway_cxp` or of any other attachment applies at
+  once inside Alkira. There is nothing to provision.
 
 Every delete and every live create take two calls, and so do an update
 of the subscriptions of an `azure_vnm` and an update of a Direct Connect
@@ -148,7 +150,7 @@ refused when the object or the request changed since the preview.
 > although no tool output shows them. Create and replace long-lived
 > cloud secrets in the Alkira portal instead.
 
-The write tools add 207 tools to the tool list. Many clients cap or
+The write tools add 210 tools to the tool list. Many clients cap or
 truncate long tool lists, so serve only the families you need
 with `-writeFamilies` (or `AK_MCP_WRITE_FAMILIES`), a comma-separated
 list of family names. A family name is the tool name without the

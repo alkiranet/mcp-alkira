@@ -6,13 +6,9 @@ import (
 
 const lumenFlagNote = " Needs the tenant feature RELEASE-CONNECTOR-LUMEN-INTELLIGENT-GATEWAY-IN-AWS-CXPS."
 
-// lumenGatewayNote: each gateway create, update and delete places, changes
-// or cancels a billable Lumen order at once, so MCP has no gateway write tool.
-const lumenGatewayNote = " Gateways are ordered, changed and deleted in the portal only."
-
 func LumenIntelligentGatewayGetAll() mcp.Tool {
 	return mcp.NewTool("lumen_intelligent_gateway_get_all",
-		mcp.WithDescription("Get all Lumen Intelligent Gateways: name, tier, state, billing account, Lumen native id and the ids of the connectors that use each."+lumenGatewayNote+lumenFlagNote),
+		mcp.WithDescription("Get all Lumen Intelligent Gateways: name, tier, state, billing account, Lumen native id and the ids of the connectors that use each."+lumenFlagNote),
 		mcp.WithString("offset",
 			mcp.Description("Pagination offset"),
 			mcp.DefaultString("0"),
@@ -28,7 +24,7 @@ func LumenIntelligentGatewayGetAll() mcp.Tool {
 
 func LumenIntelligentGatewayGetById() mcp.Tool {
 	return mcp.NewTool("lumen_intelligent_gateway_get_by_id",
-		mcp.WithDescription("Get one Lumen Intelligent Gateway by its ID."+lumenGatewayNote+lumenFlagNote),
+		mcp.WithDescription("Get one Lumen Intelligent Gateway by its ID."+lumenFlagNote),
 		mcp.WithString("lumenIntelligentGatewayId",
 			mcp.Required(),
 			mcp.Description("Lumen Intelligent Gateway ID."),
@@ -40,7 +36,8 @@ func LumenIntelligentGatewayGetById() mcp.Tool {
 
 func LumenIntelligentGatewayGetByName() mcp.Tool {
 	return mcp.NewTool("lumen_intelligent_gateway_get_by_name",
-		mcp.WithDescription("Get the Lumen Intelligent Gateway with this exact name, as a list of zero or one gateway."+lumenGatewayNote+lumenFlagNote),
+		mcp.WithDescription("Get the Lumen Intelligent Gateway with this exact name, as a list of zero or one gateway. "+
+			"Use it after a lost create response: a gateway in state PENDING is still being confirmed with Lumen."+lumenFlagNote),
 		mcp.WithString("lumenIntelligentGatewayName",
 			mcp.Required(),
 			mcp.Description("Lumen Intelligent Gateway name."),
@@ -52,7 +49,7 @@ func LumenIntelligentGatewayGetByName() mcp.Tool {
 
 func LumenIntelligentGatewayGetTotal() mcp.Tool {
 	return mcp.NewTool("lumen_intelligent_gateway_get_total",
-		mcp.WithDescription("Get the number of Lumen Intelligent Gateways."+lumenGatewayNote+lumenFlagNote),
+		mcp.WithDescription("Get the number of Lumen Intelligent Gateways."+lumenFlagNote),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithDestructiveHintAnnotation(false),
 	)
@@ -71,6 +68,24 @@ func LumenIntelligentGatewayOnRampRegions() mcp.Tool {
 		),
 		mcp.WithString("limit",
 			mcp.Description("Pagination limit, at most 100; 100 when left out"),
+		),
+		mcp.WithReadOnlyHintAnnotation(true),
+		mcp.WithDestructiveHintAnnotation(false),
+	)
+}
+
+func LumenIntelligentGatewayBillingAccounts() mcp.Tool {
+	return mcp.NewTool("lumen_intelligent_gateway_billing_accounts",
+		mcp.WithDescription("List the tenant's Lumen billing accounts: the values a Lumen Intelligent Gateway takes as billingAccountNumber. "+
+			"The backend reads them from Lumen on each call."+lumenFlagNote),
+		mcp.WithString("search",
+			mcp.Description("Case-insensitive part of the billing account number or name; all accounts when left out"),
+		),
+		mcp.WithString("offset",
+			mcp.Description("Pagination offset, 0 when left out"),
+		),
+		mcp.WithString("limit",
+			mcp.Description("Pagination limit, 100 when left out"),
 		),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithDestructiveHintAnnotation(false),

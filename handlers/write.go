@@ -79,6 +79,9 @@ type WriteFamily[T any] struct {
 	// the first call sends no write and returns a preview with a
 	// confirmation code, the second sends the create.
 	CreateConfirm *CreateConfirm
+	// CreateDestructive marks a create that a delete does not undo, such as
+	// one that places a billable order: its tool carries destructiveHint.
+	CreateDestructive bool
 	// UpdateConfirm, when set, gives the update tool a confirmCode argument.
 	// It returns the preview lines of a patch that acts outside Alkira at
 	// once on the stored object, or nil when the patch is sent in one call.
@@ -328,7 +331,7 @@ func WriteCreate[T any](p *WritePipeline, f WriteFamily[T]) func(*ak.AlkiraClien
 
 			if w.f.CreateConfirm != nil {
 				// Checked again under the lock: the code can expire while waiting for it.
-				if res := w.checkCreateCode(client, code, raw); res != nil {
+				if res := w.checkCreateCode(ctx, client, code, raw); res != nil {
 					return res, nil
 				}
 			}
@@ -336,6 +339,9 @@ func WriteCreate[T any](p *WritePipeline, f WriteFamily[T]) func(*ak.AlkiraClien
 			name := w.nameOf(raw)
 			var oe *ak.OutcomeError
 			if errors.As(err, &oe) {
+				if cc := w.f.CreateConfirm; cc != nil && cc.Lost != "" && oe.Outcome == ak.OutcomeUnknown {
+					return w.createLost(oe, name), nil
+				}
 				return w.checkSystem(w.outcomeResult(oe, fieldOf(raw, w.f.Descriptor.Uniqueness.Key), w.redaction(raw, sent(obj))), err), nil
 			}
 			if err != nil {
@@ -352,6 +358,7 @@ func WriteCreate[T any](p *WritePipeline, f WriteFamily[T]) func(*ak.AlkiraClien
 			} else {
 				fmt.Fprintf(&out, "Created %s%s with id %s.", w.f.Noun, quoted(name), orUnknown(wr.ID))
 				out.WriteString(w.effect(PendingCreate, "create", nil))
+				out.WriteString(w.createdNote(wr.Body))
 				out.WriteString("\n")
 			}
 			validationRunning(&out, wr)

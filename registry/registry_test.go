@@ -792,6 +792,7 @@ var wantToolNames = []string{
 	"list_udr_get_by_id",
 	"list_udr_get_by_name",
 	"list_udr_get_total",
+	"lumen_intelligent_gateway_billing_accounts",
 	"lumen_intelligent_gateway_get_all",
 	"lumen_intelligent_gateway_get_by_id",
 	"lumen_intelligent_gateway_get_by_name",

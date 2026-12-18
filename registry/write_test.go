@@ -1024,9 +1024,11 @@ func TestWrite_RemoveOnlyDescription(t *testing.T) {
 	}
 }
 
-// MA-W6: write annotations by verb, every hint set.
+// MA-W6: write annotations by verb, every hint set. A create that places a
+// billable order is destructive.
 func TestWrite_Annotations(t *testing.T) {
 	hints := map[string][3]bool{"create": {false, false, false}, "update": {false, true, true}, "delete": {false, true, true}}
+	destructiveCreates := map[string]bool{"lumen_intelligent_gateway_create": true}
 	var res struct {
 		Tools []struct {
 			Name        string `json:"name"`
@@ -1047,6 +1049,9 @@ func TestWrite_Annotations(t *testing.T) {
 			t.Fatalf("%s: nil hint", tool.Name)
 		}
 		w := hints[tool.Name[strings.LastIndex(tool.Name, "_")+1:]]
+		if destructiveCreates[tool.Name] {
+			w[1] = true
+		}
 		if *a.ReadOnlyHint != w[0] || *a.DestructiveHint != w[1] || *a.IdempotentHint != w[2] || !*a.OpenWorldHint {
 			t.Errorf("%s: hints %v %v %v %v", tool.Name, *a.ReadOnlyHint, *a.DestructiveHint, *a.IdempotentHint, *a.OpenWorldHint)
 		}
