@@ -41,14 +41,14 @@ func GetRoutes() mcp.Tool {
 
 func GetRouteCount() mcp.Tool {
 	return mcp.NewTool("route_get_count",
-		mcp.WithDescription("Get route count matching specified criteria. More efficient than getRoutes for count-only queries. Useful for: checking route table sizes before pagination, monitoring route growth, validating filter effectiveness before full data retrieval."),
-		mcp.WithString("type", mcp.Required(), mcp.Description("Routes type cache to count: 'received' (routes learned by Alkira) or 'advertised' (routes Alkira advertises to connectors)")),
+		mcp.WithDescription("Get the number of received routes matching specified criteria. More efficient than route_get_all for count-only queries. Useful for: checking route table sizes before pagination, monitoring route growth, validating filter effectiveness before full data retrieval. Counts received routes only; for advertised routes use route_get_all with type 'advertised'."),
+		mcp.WithString("type", mcp.Description("Routes to count: only 'received' (the default) can be counted")),
+		mcp.WithString("routeRecvType", mcp.Description("Which received routes to count: 'received' (all received routes, the default), 'ALL_OVERLAP' (routes with conflicting prefixes), 'HIGH_CHURN' (suppressed/flapping routes)")),
 		mcp.WithString("segmentName", mcp.Description("Filter by network segment - isolated routing domains that provide security boundaries and traffic control (e.g., 'Corporate', 'DMZ')")),
 		mcp.WithString("segmentNames", mcp.Description("Comma-separated list of segment names to match against (e.g., 'seg1,seg2')")),
 		mcp.WithString("cxp", mcp.Description("Filter by CXP (Cloud Exchange Point) - Alkira's PoPs in different cloud regions where connectors terminate (e.g., 'US-WEST', 'EU-CENTRAL')")),
 		mcp.WithString("connectorId", mcp.Description("Filter by connector ID - connectors link customer networks (AWS VPCs, Azure VNets, on-premises) to Alkira (e.g., 60)")),
 		mcp.WithString("segmentId", mcp.Description("Filter by segment ID (numeric identifier like 12)")),
-		mcp.WithString("routeRecvType", mcp.Description("Filter by route processing status: 'HIGH_CHURN' (suppressed/flapping), 'OVERLAP' (conflicting prefixes), 'ORIGINAL' (clean routes)")),
 		mcp.WithString("overlapType", mcp.Description("Filter by overlap type - routes with conflicting prefixes: 'OVERLAP_INVALIDATED', 'SEGSHARE_OVERLAP', 'REMOTE_CXP_OVERLAP_INVALIDATED'")),
 		mcp.WithString("sourceCXP", mcp.Description("Filter by source CXP for inter-CXP routes - routes redistributed between different Alkira regions")),
 		mcp.WithString("entityInstance", mcp.Description("Exact match for entity instance name (e.g., 'Site1', 'Joshua-VPC-1')")),
@@ -59,12 +59,6 @@ func GetRouteCount() mcp.Tool {
 		mcp.WithString("prefix", mcp.Description("Exact match prefix filter. Use URL encoding for '/' (e.g., '10.1.1.0%2F24' for '10.1.1.0/24')")),
 		mcp.WithString("lpmPrefix", mcp.Description("Longest Prefix Match search for IP address (e.g., '0.0.0.0', '10.1.0.0')")),
 		mcp.WithString("prefixType", mcp.Description("Filter by route scope: 'LOCAL' (segment-only), 'SHARED' (cross-segment via segment resource shares)")),
-		// Enhanced filtering options
-		mcp.WithString("outputFormat", mcp.Description("Output format: json, table, csv, summary (default: json)")),
-		mcp.WithString("prefixRange", mcp.Description("Filter by IP prefix range (e.g., '10.0.0.0/8', '192.168.0.0/16')")),
-		mcp.WithString("connectorTypes", mcp.Description("Comma-separated list of connector types (e.g., 'AWS_VPC,AZURE_VNET,IP_SEC')")),
-		mcp.WithBoolean("includeSharedRoutes", mcp.Description("Include segment resource shared routes (default: true)")),
-		mcp.WithBoolean("includeTranslatedRoutes", mcp.Description("Include NAT translated routes (default: true)")),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithDestructiveHintAnnotation(false),
 	)

@@ -4580,15 +4580,11 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
-    "description": "Get route count matching specified criteria. More efficient than getRoutes for count-only queries. Useful for: checking route table sizes before pagination, monitoring route growth, validating filter effectiveness before full data retrieval.",
+    "description": "Get the number of received routes matching specified criteria. More efficient than route_get_all for count-only queries. Useful for: checking route table sizes before pagination, monitoring route growth, validating filter effectiveness before full data retrieval. Counts received routes only; for advertised routes use route_get_all with type 'advertised'.",
     "inputSchema": {
       "properties": {
         "connectorId": {
           "description": "Filter by connector ID - connectors link customer networks (AWS VPCs, Azure VNets, on-premises) to Alkira (e.g., 60)",
-          "type": "string"
-        },
-        "connectorTypes": {
-          "description": "Comma-separated list of connector types (e.g., 'AWS_VPC,AZURE_VNET,IP_SEC')",
           "type": "string"
         },
         "cxp": {
@@ -4607,20 +4603,8 @@
           "description": "Filter by group routes belong to (e.g., 'routes-group1')",
           "type": "string"
         },
-        "includeSharedRoutes": {
-          "description": "Include segment resource shared routes (default: true)",
-          "type": "boolean"
-        },
-        "includeTranslatedRoutes": {
-          "description": "Include NAT translated routes (default: true)",
-          "type": "boolean"
-        },
         "lpmPrefix": {
           "description": "Longest Prefix Match search for IP address (e.g., '0.0.0.0', '10.1.0.0')",
-          "type": "string"
-        },
-        "outputFormat": {
-          "description": "Output format: json, table, csv, summary (default: json)",
           "type": "string"
         },
         "overlapType": {
@@ -4631,16 +4615,12 @@
           "description": "Exact match prefix filter. Use URL encoding for '/' (e.g., '10.1.1.0%2F24' for '10.1.1.0/24')",
           "type": "string"
         },
-        "prefixRange": {
-          "description": "Filter by IP prefix range (e.g., '10.0.0.0/8', '192.168.0.0/16')",
-          "type": "string"
-        },
         "prefixType": {
           "description": "Filter by route scope: 'LOCAL' (segment-only), 'SHARED' (cross-segment via segment resource shares)",
           "type": "string"
         },
         "routeRecvType": {
-          "description": "Filter by route processing status: 'HIGH_CHURN' (suppressed/flapping), 'OVERLAP' (conflicting prefixes), 'ORIGINAL' (clean routes)",
+          "description": "Which received routes to count: 'received' (all received routes, the default), 'ALL_OVERLAP' (routes with conflicting prefixes), 'HIGH_CHURN' (suppressed/flapping routes)",
           "type": "string"
         },
         "search": {
@@ -4668,13 +4648,10 @@
           "type": "string"
         },
         "type": {
-          "description": "Routes type cache to count: 'received' (routes learned by Alkira) or 'advertised' (routes Alkira advertises to connectors)",
+          "description": "Routes to count: only 'received' (the default) can be counted",
           "type": "string"
         }
       },
-      "required": [
-        "type"
-      ],
       "type": "object"
     },
     "name": "route_get_count"

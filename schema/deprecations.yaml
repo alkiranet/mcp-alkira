@@ -2,4 +2,10 @@
 # registry/testdata/baseline (the mcp-alkira commit mcp-alkira-hosted pins).
 # One entry per change: "- <tool> <field path> <removed|type|required|tool-removed>".
 # Remove the entries when the baseline moves past them.
-[]
+# AK-79376: route_get_count never read these; route-collector-server's route-count has no
+# such filters or output formats.
+- route_get_count connectorTypes removed
+- route_get_count includeSharedRoutes removed
+- route_get_count includeTranslatedRoutes removed
+- route_get_count outputFormat removed
+- route_get_count prefixRange removed

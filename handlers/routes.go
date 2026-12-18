@@ -174,20 +174,24 @@ func RouteGet(client *ak.AlkiraClient) func(ctx context.Context, request mcp.Cal
 
 func RouteGetCount(client *ak.AlkiraClient) func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		routeType := request.GetString("type", "received")
-		if routeType != "received" && routeType != "advertised" && routeType != "overlap" {
-			return mcp.NewToolResultError("type must be 'received', 'advertised', or 'overlap'"), nil
+		if routeType := request.GetString("type", "received"); routeType != "received" {
+			return mcp.NewToolResultError("route_get_count counts received routes only; for advertised routes use route_get_all with type 'advertised'"), nil
+		}
+		recvType, ok := routeCountRecvType(request.GetString("routeRecvType", ""))
+		if !ok {
+			return mcp.NewToolResultError("routeRecvType must be 'received', 'ALL_OVERLAP' or 'HIGH_CHURN'"), nil
 		}
 
-		// Build query parameters from request
+		// route-collector-server counts by routeRecvType and ignores type, but its route
+		// for route-count only matches when type is present.
 		params := ak.RouteCountQueryParams{
-			Type:                 routeType,
+			Type:                 "received",
 			SegmentName:          request.GetString("segmentName", ""),
 			SegmentNames:         request.GetString("segmentNames", ""),
 			CXP:                  request.GetString("cxp", ""),
 			ConnectorID:          request.GetString("connectorId", ""),
 			SegmentID:            request.GetString("segmentId", ""),
-			RouteRecvType:        request.GetString("routeRecvType", ""),
+			RouteRecvType:        recvType,
 			OverlapType:          request.GetString("overlapType", ""),
 			SourceCXP:            request.GetString("sourceCXP", ""),
 			EntityInstance:       request.GetString("entityInstance", ""),
@@ -205,6 +209,10 @@ func RouteGetCount(client *ak.AlkiraClient) func(ctx context.Context, request mc
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
+		// The response carries only the count.
+		if routeCount.TenantNetworkID == 0 {
+			routeCount.TenantNetworkID, _ = strconv.Atoi(client.TenantNetworkId)
+		}
 
 		// Return response as JSON
 		routeCountJSON, err := json.Marshal(routeCount)
@@ -213,6 +221,22 @@ func RouteGetCount(client *ak.AlkiraClient) func(ctx context.Context, request mc
 		}
 		return mcp.NewToolResultText(string(routeCountJSON)), nil
 	}
+}
+
+// routeCountRecvType maps a requested routeRecvType to a value route-collector-server
+// counts: "received" (all), "ALL_OVERLAP" or "HIGH_CHURN". It answers any other value with
+// a zero count and no error, so those are refused here. "OVERLAP" is accepted for
+// ALL_OVERLAP, the name the tool documented before.
+func routeCountRecvType(v string) (string, bool) {
+	switch strings.ToUpper(strings.TrimSpace(v)) {
+	case "", "RECEIVED":
+		return "received", true
+	case "ALL_OVERLAP", "OVERLAP":
+		return "ALL_OVERLAP", true
+	case "HIGH_CHURN":
+		return "HIGH_CHURN", true
+	}
+	return "", false
 }
 
 // optimizeRouteQueryParams pushes as many filters as possible to the API level
