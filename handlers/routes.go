@@ -77,12 +77,9 @@ type PaginationHelper struct {
 }
 
 // getRoutesEnhanced retrieves routes with enhanced filtering and output formatting
-func getRoutesEnhanced(client *ak.AlkiraClient, params EnhancedRouteQueryParams) (interface{}, error) {
-	// Push as many filters as possible to the API level
-	optimizedParams := optimizeRouteQueryParams(params)
-
+func getRoutesEnhanced(client *ak.AlkiraClient, query ak.RouteQueryParams, params EnhancedRouteQueryParams) (interface{}, error) {
 	// Get routes with API-level filtering
-	routes, err := client.GetRoutes(optimizedParams)
+	routes, err := client.GetRoutes(query)
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +128,7 @@ func RouteGet(client *ak.AlkiraClient) func(ctx context.Context, request mcp.Cal
 				PrefixType:           request.GetString("prefixType", ""),
 				RouteType:            request.GetString("routeType", ""),
 				SegmentID:            request.GetString("segmentId", ""),
-				OverlapType:          request.GetString("overlapType", ""),
+				OverlapType:          strings.TrimSpace(request.GetString("overlapType", "")),
 				SourceCXP:            request.GetString("sourceCXP", ""),
 				EntityInstance:       request.GetString("entityInstance", ""),
 				EntityType:           request.GetString("entityType", ""),
@@ -150,8 +147,14 @@ func RouteGet(client *ak.AlkiraClient) func(ctx context.Context, request mcp.Cal
 			RouteStatus:             request.GetString("routeStatus", ""),
 		}
 
+		// Push as many filters as possible to the API level
+		query, err := optimizeRouteQueryParams(params)
+		if err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
+
 		// Get routes with enhanced filtering
-		routes, err := getRoutesEnhanced(client, params)
+		routes, err := getRoutesEnhanced(client, query, params)
 		if err != nil {
 			// Provide helpful error messages for common issues
 			if strings.Contains(err.Error(), "404") {
@@ -216,8 +219,13 @@ func RouteGetCount(client *ak.AlkiraClient) func(ctx context.Context, request mc
 }
 
 // optimizeRouteQueryParams pushes as many filters as possible to the API level
-func optimizeRouteQueryParams(params EnhancedRouteQueryParams) ak.RouteQueryParams {
+func optimizeRouteQueryParams(params EnhancedRouteQueryParams) (ak.RouteQueryParams, error) {
 	optimized := params.RouteQueryParams
+
+	optimized.RouteRecvType = ""
+	if !applyRouteListState(&optimized, params.RouteRecvType) {
+		return ak.RouteQueryParams{}, fmt.Errorf("routeRecvType must be 'HIGH_CHURN' or 'OVERLAP', got %q; filter by a single overlap type with overlapType", params.RouteRecvType)
+	}
 
 	// Push connector type filtering to API using EntityType
 	if params.ConnectorTypes != "" {
@@ -238,19 +246,44 @@ func optimizeRouteQueryParams(params EnhancedRouteQueryParams) ak.RouteQueryPara
 		optimized.RouteType = "ORIGINAL"
 	}
 
-	// Push route status filtering to API using RouteRecvType
-	if params.RouteStatus != "" {
-		switch strings.ToLower(params.RouteStatus) {
-		case "suppressed":
-			optimized.RouteRecvType = "HIGH_CHURN"
-		case "overlap":
-			optimized.RouteRecvType = "OVERLAP"
-		case "active":
-			optimized.RouteRecvType = "ORIGINAL"
-		}
+	switch strings.ToLower(strings.TrimSpace(params.RouteStatus)) {
+	case "":
+	case "suppressed":
+		applyRouteListState(&optimized, "HIGH_CHURN")
+	case "overlap":
+		applyRouteListState(&optimized, "OVERLAP")
+	default:
+		return ak.RouteQueryParams{}, fmt.Errorf("routeStatus must be 'suppressed' or 'overlap', got %q", params.RouteStatus)
 	}
 
-	return optimized
+	// The route list keeps only routes whose type is ORIGINAL for routeType=ORIGINAL, and an
+	// overlapping route's type is its overlap type, so the two filters always match nothing.
+	if optimized.OverlapType != "" && strings.EqualFold(optimized.RouteType, "ORIGINAL") {
+		return ak.RouteQueryParams{}, fmt.Errorf("an overlap filter cannot combine with routeType=ORIGINAL or includeTranslatedRoutes=false: overlapping routes are never original routes")
+	}
+
+	return optimized, nil
+}
+
+// applyRouteListState adds the route list filter for a route state and reports whether
+// the route list can filter by it. route-collector-server's route list filters
+// suppressed routes on routeRecvType=HIGH_CHURN and overlapping routes on overlapType
+// (ALL_OVERLAP or one overlap type); it ignores every other routeRecvType and returns
+// all routes, so other states are refused. A specific overlapType already set is a
+// subset of ALL_OVERLAP and is kept.
+func applyRouteListState(q *ak.RouteQueryParams, state string) bool {
+	switch strings.ToUpper(strings.TrimSpace(state)) {
+	case "":
+	case "HIGH_CHURN":
+		q.RouteRecvType = "HIGH_CHURN"
+	case "OVERLAP", "ALL_OVERLAP":
+		if q.OverlapType == "" {
+			q.OverlapType = "ALL_OVERLAP"
+		}
+	default:
+		return false
+	}
+	return true
 }
 
 // applyRemainingFiltering applies only the filtering that cannot be done by the API
