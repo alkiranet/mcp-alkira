@@ -406,6 +406,15 @@ func isPreSend(err error) bool {
 // returns *APIError. A transport failure is ErrNotSent when no request
 // byte reached the server and ErrPostSend otherwise. The request id is fixed across the retry.
 func (ac *AlkiraClient) doWrite(ctx context.Context, method, uri string, body []byte) (*WriteResult, error) {
+	return ac.doWriteWith(ctx, true, method, uri, body)
+}
+
+// doWriteOnce is doWrite without the retry: the request is sent at most once.
+func (ac *AlkiraClient) doWriteOnce(ctx context.Context, method, uri string, body []byte) (*WriteResult, error) {
+	return ac.doWriteWith(ctx, false, method, uri, body)
+}
+
+func (ac *AlkiraClient) doWriteWith(ctx context.Context, retry bool, method, uri string, body []byte) (*WriteResult, error) {
 	if err := ac.check(uri); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrNotSent, err)
 	}
@@ -426,7 +435,11 @@ func (ac *AlkiraClient) doWrite(ctx context.Context, method, uri string, body []
 	requestId := ac.setWriteHeaders(req)
 	logf("DEBUG", "client-write(%s) %s %s REQ: %s", requestId, method, uri, redactBody(body))
 
-	resp, err := ac.writer().Do(req)
+	writer := ac.writer()
+	if !retry {
+		writer.RetryMax = 0
+	}
+	resp, err := writer.Do(req)
 	if resp == nil {
 		switch {
 		case err == nil:

@@ -307,6 +307,12 @@ type Descriptor struct {
 	// AsyncCapable: with AsyncValidationFlag on, creates and updates send
 	// ?async=true and wait for the validation state.
 	AsyncCapable bool
+	// CreateOnce sends a create's POST at most once: no retry after a 429 or
+	// a failed dial, and a lost response is reported as OutcomeUnknown with
+	// no lookup by the uniqueness key. For a create that places an external
+	// order, where a resend can order twice and a row the lookup finds does
+	// not prove the order went through.
+	CreateOnce bool
 	// Volatile lists read-only top-level fields the backend rewrites after a
 	// save without any writer acting (validationState as async validation
 	// finishes, lastEnabled as the connector comes up). The re-read before a
