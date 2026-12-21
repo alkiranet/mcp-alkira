@@ -182,8 +182,6 @@ func RouteGetCount(client *ak.AlkiraClient) func(ctx context.Context, request mc
 			return mcp.NewToolResultError("routeRecvType must be 'received', 'ALL_OVERLAP' or 'HIGH_CHURN'"), nil
 		}
 
-		// route-collector-server counts by routeRecvType and ignores type, but its route
-		// for route-count only matches when type is present.
 		params := ak.RouteCountQueryParams{
 			Type:                 "received",
 			SegmentName:          request.GetString("segmentName", ""),
@@ -203,8 +201,12 @@ func RouteGetCount(client *ak.AlkiraClient) func(ctx context.Context, request mc
 			LPMPrefix:            request.GetString("lpmPrefix", ""),
 			PrefixType:           request.GetString("prefixType", ""),
 		}
+		// Off the cached path route-collector-server applies routeRecvType only for
+		// HIGH_CHURN, so an ALL_OVERLAP count there needs the overlapType filter instead.
+		if recvType == "ALL_OVERLAP" && params.OverlapType == "" && routeCountUncached(params) {
+			params.OverlapType = "ALL_OVERLAP"
+		}
 
-		// Get route count using alkira client directly
 		routeCount, err := client.GetRouteCount(params)
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
@@ -237,6 +239,14 @@ func routeCountRecvType(v string) (string, bool) {
 		return "HIGH_CHURN", true
 	}
 	return "", false
+}
+
+// routeCountUncached reports whether route-collector-server counts this query by
+// filtering its route list instead of reading its precomputed counts (its uncachedQueryType).
+func routeCountUncached(p ak.RouteCountQueryParams) bool {
+	return p.Search != "" || p.Prefix != "" || p.LPMPrefix != "" || p.PrefixType != "" ||
+		p.OverlapType != "" || p.SourceCXP != "" || p.EntityInstance != "" || p.EntityType != "" ||
+		p.Group != "" || p.SegmentResourceShare != ""
 }
 
 // optimizeRouteQueryParams pushes as many filters as possible to the API level

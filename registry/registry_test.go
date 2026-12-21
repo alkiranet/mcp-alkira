@@ -276,6 +276,32 @@ func TestRegister_RouteGetCount_HTTP(t *testing.T) {
 		})
 	}
 
+	overlapCases := []struct {
+		name        string
+		args        map[string]any
+		wantOverlap string
+	}{
+		{"cached ALL_OVERLAP sends no overlapType", map[string]any{"segmentName": "Corp"}, ""},
+		{"uncached ALL_OVERLAP also sends overlapType", map[string]any{"search": "10.1"}, "ALL_OVERLAP"},
+		{"an explicit overlapType is kept", map[string]any{"overlapType": "SEGSHARE_OVERLAP"}, "SEGSHARE_OVERLAP"},
+	}
+	for _, tc := range overlapCases {
+		t.Run(tc.name, func(t *testing.T) {
+			client, seen := fakePortal(t, map[string]string{
+				"/api/tenantnetworks/7/route-count": `{"count":12}`,
+			})
+			tc.args["routeRecvType"] = "ALL_OVERLAP"
+			res := callTool(t, newServer(providerFor(client)), "route_get_count", tc.args)
+			if res.IsError {
+				t.Fatalf("unexpected tool error: %s", res.Content[0].Text)
+			}
+			qs := seen.getQueries()
+			if len(qs) != 1 || qs[0].Get("routeRecvType") != "ALL_OVERLAP" || qs[0].Get("overlapType") != tc.wantOverlap {
+				t.Fatalf("queries = %v", qs)
+			}
+		})
+	}
+
 	t.Run("advertised routes are refused without a request", func(t *testing.T) {
 		client, seen := fakePortal(t, map[string]string{})
 		res := callTool(t, newServer(providerFor(client)), "route_get_count", map[string]any{"type": "advertised"})

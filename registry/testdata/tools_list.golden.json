@@ -4584,7 +4584,7 @@
     "inputSchema": {
       "properties": {
         "connectorId": {
-          "description": "Filter by connector ID - connectors link customer networks (AWS VPCs, Azure VNets, on-premises) to Alkira (e.g., 60)",
+          "description": "Filter by connector ID - connectors link customer networks (AWS VPCs, Azure VNets, on-premises) to Alkira (e.g., 60). Applied only when cxp and segmentName are also set, or when one of search, prefix, lpmPrefix, prefixType, overlapType, sourceCXP, entityInstance, entityType, group or segmentResourceShare is set; otherwise the count is not filtered by connector",
           "type": "string"
         },
         "cxp": {
@@ -4628,7 +4628,7 @@
           "type": "string"
         },
         "segmentId": {
-          "description": "Filter by segment ID (numeric identifier like 12)",
+          "description": "Segment ID (numeric identifier like 12). Validated but not applied: the count is not filtered by it; use segmentName to filter by segment",
           "type": "string"
         },
         "segmentName": {
