@@ -3,7 +3,7 @@ module github.com/alkiranet/mcp-alkira
 go 1.25.3
 
 require (
-	github.com/alkiranet/client-go v0.8.5-0.20261217112726-4814151e91a0
+	github.com/alkiranet/client-go v0.8.7-0.20261221165607-65811d88af62
 	github.com/hashicorp/go-retryablehttp v0.7.8
 	github.com/mark3labs/mcp-go v0.34.0
 )

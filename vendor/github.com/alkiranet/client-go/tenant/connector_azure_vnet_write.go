@@ -47,7 +47,7 @@ type ConnectorAzureVnetConfig struct {
 	ConnectionMode                    *string                    `json:"connectionMode,omitempty" ak:"default=VNET_GATEWAY,enum=VNET_GATEWAY|VNET_PEERING,src=AzureVNETConnector.java:829-832|AddAzureConnector.js:403-406"`
 	CustomerASN                       any                        `json:"customerAsn,omitempty"`
 	ScaleGroupID                      *string                    `json:"scaleGroupId,omitempty" ak:"flag=SCALE-GROUPS-FOR-CLOUD-CONNECTORS"`
-	CXPPeeringGatewayID               *int64                     `json:"cxpPeeringGatewayId,omitempty" ak:"flag=ATH-ON-AWS-CXP"`
+	CXPPeeringGatewayID               *int64                     `json:"cxpPeeringGatewayId,omitempty"`
 	DirectInterVnetCommunicationGroup *string                    `json:"directInterVnetCommunicationGroup,omitempty"`
 	VNetRouting                       *ConnectorAzureVnetRouting `json:"vnetRouting,omitempty"`
 
@@ -166,7 +166,7 @@ var connectorAzureVnetDescriptor = Descriptor{
 	Flags: []FlagRule{
 		{Flag: "BILLING-TAGS", Effect: FlagIncludeField, Field: "billingTags", UISource: "src/views/network/provision/objectConfig/azureConfig/add/AddAzureConnector.js:116-117|:398-400"},
 		{Flag: "SCALE-GROUPS-FOR-CLOUD-CONNECTORS", Effect: FlagIncludeField, Field: "scaleGroupId", UISource: "src/views/network/provision/objectConfig/azureConfig/add/AddAzureConnector.js:118|:408-410"},
-		{Flag: "ATH-ON-AWS-CXP", Effect: FlagIncludeField, Field: "cxpPeeringGatewayId", UISource: "src/views/network/provision/objectConfig/azureConfig/add/AddAzureConnector.js:123|:412-414"},
+		{AnyOf: []string{"ATH-ON-AWS-CXP", "RELEASE-CONNECTOR-AZURE-VNET-3RD-PARTY"}, Effect: FlagIncludeField, Field: "cxpPeeringGatewayId", UISource: "src/views/network/provision/objectConfig/azureConfig/azureUtils.js:319-324|VNetEdit.js:102|:350-353|edit/EditAzureConnector.js:110|:756-758"},
 	},
 }
 
