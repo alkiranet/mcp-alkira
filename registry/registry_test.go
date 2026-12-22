@@ -284,6 +284,8 @@ func TestRegister_RouteGetCount_HTTP(t *testing.T) {
 		{"cached ALL_OVERLAP sends no overlapType", map[string]any{"segmentName": "Corp"}, ""},
 		{"uncached ALL_OVERLAP also sends overlapType", map[string]any{"search": "10.1"}, "ALL_OVERLAP"},
 		{"an explicit overlapType is kept", map[string]any{"overlapType": "SEGSHARE_OVERLAP"}, "SEGSHARE_OVERLAP"},
+		{"overlapType is trimmed", map[string]any{"overlapType": " SEGSHARE_OVERLAP "}, "SEGSHARE_OVERLAP"},
+		{"a blank overlapType counts as unset", map[string]any{"overlapType": " "}, ""},
 	}
 	for _, tc := range overlapCases {
 		t.Run(tc.name, func(t *testing.T) {

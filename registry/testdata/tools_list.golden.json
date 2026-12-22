@@ -4476,7 +4476,7 @@
           "type": "string"
         },
         "prefix": {
-          "description": "Exact match prefix filter. Use URL encoding for '/' (e.g., '10.1.1.0%2F24' for '10.1.1.0/24')",
+          "description": "Exact match prefix filter, as a plain CIDR (e.g., '10.1.1.0/24')",
           "type": "string"
         },
         "prefixRange": {
@@ -4608,11 +4608,11 @@
           "type": "string"
         },
         "overlapType": {
-          "description": "Filter by overlap type - routes with conflicting prefixes: 'OVERLAP_INVALIDATED', 'SEGSHARE_OVERLAP', 'REMOTE_CXP_OVERLAP_INVALIDATED'",
+          "description": "Filter to overlapping routes (conflicting prefixes): 'ALL_OVERLAP' for every overlap type, or one overlap type: 'OVERLAP' (overlaps a cloud connector), 'STATIC_OVERLAP', 'OVERLAP_INVALIDATED', 'REMOTE_CXP_OVERLAP_INVALIDATED', 'SEGSHARE_OVERLAP', 'SEGIPBLOCK_OVERLAP', 'TRANSLATED_OVERLAP', 'NAT_PRE_TRANSLATED_OVERLAP', 'IFA_SNAT_OVERLAP', 'GLOBALCIDR_OVERLAP'",
           "type": "string"
         },
         "prefix": {
-          "description": "Exact match prefix filter. Use URL encoding for '/' (e.g., '10.1.1.0%2F24' for '10.1.1.0/24')",
+          "description": "Exact match prefix filter, as a plain CIDR (e.g., '10.1.1.0/24')",
           "type": "string"
         },
         "prefixType": {

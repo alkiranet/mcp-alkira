@@ -193,7 +193,7 @@ func RouteGetCount(client *ak.AlkiraClient) func(ctx context.Context, request mc
 			ConnectorID:          request.GetString("connectorId", ""),
 			SegmentID:            request.GetString("segmentId", ""),
 			RouteRecvType:        recvType,
-			OverlapType:          request.GetString("overlapType", ""),
+			OverlapType:          strings.TrimSpace(request.GetString("overlapType", "")),
 			SourceCXP:            request.GetString("sourceCXP", ""),
 			EntityInstance:       request.GetString("entityInstance", ""),
 			EntityType:           request.GetString("entityType", ""),
