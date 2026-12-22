@@ -4472,7 +4472,7 @@
           "type": "string"
         },
         "overlapType": {
-          "description": "Filter by overlap type - routes with conflicting prefixes: 'OVERLAP_INVALIDATED', 'SEGSHARE_OVERLAP', 'REMOTE_CXP_OVERLAP_INVALIDATED'",
+          "description": "Filter to overlapping routes (conflicting prefixes): 'ALL_OVERLAP' for every overlap type, or one overlap type: 'OVERLAP' (overlaps a cloud connector), 'STATIC_OVERLAP', 'OVERLAP_INVALIDATED', 'REMOTE_CXP_OVERLAP_INVALIDATED', 'SEGSHARE_OVERLAP', 'SEGIPBLOCK_OVERLAP', 'TRANSLATED_OVERLAP', 'NAT_PRE_TRANSLATED_OVERLAP', 'IFA_SNAT_OVERLAP', 'GLOBALCIDR_OVERLAP'",
           "type": "string"
         },
         "prefix": {
@@ -4488,11 +4488,11 @@
           "type": "string"
         },
         "routeRecvType": {
-          "description": "Filter by route processing status: 'HIGH_CHURN' (suppressed/flapping), 'OVERLAP' (conflicting prefixes), 'ORIGINAL' (clean routes)",
+          "description": "Filter by route state: 'HIGH_CHURN' (suppressed/flapping routes) or 'OVERLAP' (every overlapping route, same as overlapType 'ALL_OVERLAP'). Other values are refused",
           "type": "string"
         },
         "routeStatus": {
-          "description": "Filter by route status: active, suppressed, overlap",
+          "description": "Filter by route status: 'suppressed' (same as routeRecvType 'HIGH_CHURN') or 'overlap' (same as overlapType 'ALL_OVERLAP'). Other values are refused",
           "type": "string"
         },
         "search": {

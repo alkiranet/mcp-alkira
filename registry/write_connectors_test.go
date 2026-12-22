@@ -373,6 +373,7 @@ func TestConnectorFamilies_FlagGates(t *testing.T) {
 		{"connector_aws_vpc", "billingTags", []any{7}, "BILLING-TAGS"},
 		{"connector_aws_vpc", "scaleGroupId", "sg-1", "SCALE-GROUPS-FOR-CLOUD-CONNECTORS"},
 		{"connector_azure_vnet", "cxpPeeringGatewayId", 3, "ATH-ON-AWS-CXP"},
+		{"connector_azure_vnet", "cxpPeeringGatewayId", 3, "RELEASE-CONNECTOR-AZURE-VNET-3RD-PARTY"},
 	} {
 		for _, on := range []bool{false, true} {
 			s := specNamed(c.family)
