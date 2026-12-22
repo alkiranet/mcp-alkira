@@ -177,21 +177,23 @@ func RouteGet(client *ak.AlkiraClient) func(ctx context.Context, request mcp.Cal
 
 func RouteGetCount(client *ak.AlkiraClient) func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		routeType := request.GetString("type", "received")
-		if routeType != "received" && routeType != "advertised" && routeType != "overlap" {
-			return mcp.NewToolResultError("type must be 'received', 'advertised', or 'overlap'"), nil
+		if routeType := request.GetString("type", "received"); routeType != "received" {
+			return mcp.NewToolResultError("route_get_count counts received routes only; for advertised routes use route_get_all with type 'advertised'"), nil
+		}
+		recvType, ok := routeCountRecvType(request.GetString("routeRecvType", ""))
+		if !ok {
+			return mcp.NewToolResultError("routeRecvType must be 'received', 'ALL_OVERLAP' or 'HIGH_CHURN'"), nil
 		}
 
-		// Build query parameters from request
 		params := ak.RouteCountQueryParams{
-			Type:                 routeType,
+			Type:                 "received",
 			SegmentName:          request.GetString("segmentName", ""),
 			SegmentNames:         request.GetString("segmentNames", ""),
 			CXP:                  request.GetString("cxp", ""),
 			ConnectorID:          request.GetString("connectorId", ""),
 			SegmentID:            request.GetString("segmentId", ""),
-			RouteRecvType:        request.GetString("routeRecvType", ""),
-			OverlapType:          request.GetString("overlapType", ""),
+			RouteRecvType:        recvType,
+			OverlapType:          strings.TrimSpace(request.GetString("overlapType", "")),
 			SourceCXP:            request.GetString("sourceCXP", ""),
 			EntityInstance:       request.GetString("entityInstance", ""),
 			EntityType:           request.GetString("entityType", ""),
@@ -202,11 +204,19 @@ func RouteGetCount(client *ak.AlkiraClient) func(ctx context.Context, request mc
 			LPMPrefix:            request.GetString("lpmPrefix", ""),
 			PrefixType:           request.GetString("prefixType", ""),
 		}
+		// Off the cached path route-collector-server applies routeRecvType only for
+		// HIGH_CHURN, so an ALL_OVERLAP count there needs the overlapType filter instead.
+		if recvType == "ALL_OVERLAP" && params.OverlapType == "" && routeCountUncached(params) {
+			params.OverlapType = "ALL_OVERLAP"
+		}
 
-		// Get route count using alkira client directly
 		routeCount, err := client.GetRouteCount(params)
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
+		}
+		// The response carries only the count.
+		if routeCount.TenantNetworkID == 0 {
+			routeCount.TenantNetworkID, _ = strconv.Atoi(client.TenantNetworkId)
 		}
 
 		// Return response as JSON
@@ -216,6 +226,30 @@ func RouteGetCount(client *ak.AlkiraClient) func(ctx context.Context, request mc
 		}
 		return mcp.NewToolResultText(string(routeCountJSON)), nil
 	}
+}
+
+// routeCountRecvType maps a requested routeRecvType to a value route-collector-server
+// counts: "received" (all), "ALL_OVERLAP" or "HIGH_CHURN". It answers any other value with
+// a zero count and no error, so those are refused here. "OVERLAP" is accepted for
+// ALL_OVERLAP, the name the tool documented before.
+func routeCountRecvType(v string) (string, bool) {
+	switch strings.ToUpper(strings.TrimSpace(v)) {
+	case "", "RECEIVED":
+		return "received", true
+	case "ALL_OVERLAP", "OVERLAP":
+		return "ALL_OVERLAP", true
+	case "HIGH_CHURN":
+		return "HIGH_CHURN", true
+	}
+	return "", false
+}
+
+// routeCountUncached reports whether route-collector-server counts this query by
+// filtering its route list instead of reading its precomputed counts (its uncachedQueryType).
+func routeCountUncached(p ak.RouteCountQueryParams) bool {
+	return p.Search != "" || p.Prefix != "" || p.LPMPrefix != "" || p.PrefixType != "" ||
+		p.OverlapType != "" || p.SourceCXP != "" || p.EntityInstance != "" || p.EntityType != "" ||
+		p.Group != "" || p.SegmentResourceShare != ""
 }
 
 // optimizeRouteQueryParams pushes as many filters as possible to the API level

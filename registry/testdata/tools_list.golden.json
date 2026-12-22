@@ -4476,7 +4476,7 @@
           "type": "string"
         },
         "prefix": {
-          "description": "Exact match prefix filter. Use URL encoding for '/' (e.g., '10.1.1.0%2F24' for '10.1.1.0/24')",
+          "description": "Exact match prefix filter, as a plain CIDR (e.g., '10.1.1.0/24')",
           "type": "string"
         },
         "prefixRange": {
@@ -4580,15 +4580,11 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
-    "description": "Get route count matching specified criteria. More efficient than getRoutes for count-only queries. Useful for: checking route table sizes before pagination, monitoring route growth, validating filter effectiveness before full data retrieval.",
+    "description": "Get the number of received routes matching specified criteria. More efficient than route_get_all for count-only queries. Useful for: checking route table sizes before pagination, monitoring route growth, validating filter effectiveness before full data retrieval. Counts received routes only; for advertised routes use route_get_all with type 'advertised'.",
     "inputSchema": {
       "properties": {
         "connectorId": {
-          "description": "Filter by connector ID - connectors link customer networks (AWS VPCs, Azure VNets, on-premises) to Alkira (e.g., 60)",
-          "type": "string"
-        },
-        "connectorTypes": {
-          "description": "Comma-separated list of connector types (e.g., 'AWS_VPC,AZURE_VNET,IP_SEC')",
+          "description": "Filter by connector ID - connectors link customer networks (AWS VPCs, Azure VNets, on-premises) to Alkira (e.g., 60). Applied only when cxp and segmentName are also set, or when one of search, prefix, lpmPrefix, prefixType, overlapType, sourceCXP, entityInstance, entityType, group or segmentResourceShare is set; otherwise the count is not filtered by connector",
           "type": "string"
         },
         "cxp": {
@@ -4607,32 +4603,16 @@
           "description": "Filter by group routes belong to (e.g., 'routes-group1')",
           "type": "string"
         },
-        "includeSharedRoutes": {
-          "description": "Include segment resource shared routes (default: true)",
-          "type": "boolean"
-        },
-        "includeTranslatedRoutes": {
-          "description": "Include NAT translated routes (default: true)",
-          "type": "boolean"
-        },
         "lpmPrefix": {
           "description": "Longest Prefix Match search for IP address (e.g., '0.0.0.0', '10.1.0.0')",
           "type": "string"
         },
-        "outputFormat": {
-          "description": "Output format: json, table, csv, summary (default: json)",
-          "type": "string"
-        },
         "overlapType": {
-          "description": "Filter by overlap type - routes with conflicting prefixes: 'OVERLAP_INVALIDATED', 'SEGSHARE_OVERLAP', 'REMOTE_CXP_OVERLAP_INVALIDATED'",
+          "description": "Filter to overlapping routes (conflicting prefixes): 'ALL_OVERLAP' for every overlap type, or one overlap type: 'OVERLAP' (overlaps a cloud connector), 'STATIC_OVERLAP', 'OVERLAP_INVALIDATED', 'REMOTE_CXP_OVERLAP_INVALIDATED', 'SEGSHARE_OVERLAP', 'SEGIPBLOCK_OVERLAP', 'TRANSLATED_OVERLAP', 'NAT_PRE_TRANSLATED_OVERLAP', 'IFA_SNAT_OVERLAP', 'GLOBALCIDR_OVERLAP'",
           "type": "string"
         },
         "prefix": {
-          "description": "Exact match prefix filter. Use URL encoding for '/' (e.g., '10.1.1.0%2F24' for '10.1.1.0/24')",
-          "type": "string"
-        },
-        "prefixRange": {
-          "description": "Filter by IP prefix range (e.g., '10.0.0.0/8', '192.168.0.0/16')",
+          "description": "Exact match prefix filter, as a plain CIDR (e.g., '10.1.1.0/24')",
           "type": "string"
         },
         "prefixType": {
@@ -4640,7 +4620,7 @@
           "type": "string"
         },
         "routeRecvType": {
-          "description": "Filter by route processing status: 'HIGH_CHURN' (suppressed/flapping), 'OVERLAP' (conflicting prefixes), 'ORIGINAL' (clean routes)",
+          "description": "Which received routes to count: 'received' (all received routes, the default), 'ALL_OVERLAP' (routes with conflicting prefixes), 'HIGH_CHURN' (suppressed/flapping routes)",
           "type": "string"
         },
         "search": {
@@ -4648,7 +4628,7 @@
           "type": "string"
         },
         "segmentId": {
-          "description": "Filter by segment ID (numeric identifier like 12)",
+          "description": "Segment ID (numeric identifier like 12). Validated but not applied: the count is not filtered by it; use segmentName to filter by segment",
           "type": "string"
         },
         "segmentName": {
@@ -4668,13 +4648,10 @@
           "type": "string"
         },
         "type": {
-          "description": "Routes type cache to count: 'received' (routes learned by Alkira) or 'advertised' (routes Alkira advertises to connectors)",
+          "description": "Routes to count: only 'received' (the default) can be counted",
           "type": "string"
         }
       },
-      "required": [
-        "type"
-      ],
       "type": "object"
     },
     "name": "route_get_count"
