@@ -851,3 +851,72 @@ func TestRegister_HealthInstanceGetById_HTTP(t *testing.T) {
 		}
 	}
 }
+
+func TestRegister_RouteGetState_HTTP(t *testing.T) {
+	cases := []struct {
+		name                     string
+		args                     map[string]any
+		wantRecvType, wantOvType string
+	}{
+		{"high churn is sent as routeRecvType", map[string]any{"routeRecvType": "high_churn"}, "HIGH_CHURN", ""},
+		{"overlap is sent as overlapType ALL_OVERLAP", map[string]any{"routeRecvType": "Overlap"}, "", "ALL_OVERLAP"},
+		{"explicit overlapType passes through", map[string]any{"overlapType": " SEGSHARE_OVERLAP "}, "", "SEGSHARE_OVERLAP"},
+		{"explicit overlapType narrows OVERLAP", map[string]any{"routeRecvType": "OVERLAP", "overlapType": "STATIC_OVERLAP"}, "", "STATIC_OVERLAP"},
+		{"routeStatus suppressed", map[string]any{"routeStatus": "Suppressed"}, "HIGH_CHURN", ""},
+		{"routeStatus overlap", map[string]any{"routeStatus": "overlap"}, "", "ALL_OVERLAP"},
+		{"no state filter", map[string]any{}, "", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client, seen := fakePortal(t, map[string]string{
+				"/api/tenantnetworks/7/routes": `{"data":[{"prefix":"10.1.0.0/16"}],"pagination":{"hits":1}}`,
+			})
+			tc.args["type"] = "received"
+			res := callTool(t, newServer(providerFor(client)), "route_get", tc.args)
+			if res.IsError {
+				t.Fatalf("unexpected tool error: %s", res.Content[0].Text)
+			}
+			if !strings.Contains(res.Content[0].Text, "10.1.0.0/16") {
+				t.Fatalf("unexpected body: %s", res.Content[0].Text)
+			}
+			qs := seen.getQueries()
+			if len(qs) != 1 {
+				t.Fatalf("queries = %v", qs)
+			}
+			q := qs[0]
+			if _, sent := q["routeRecvType"]; sent != (tc.wantRecvType != "") || q.Get("routeRecvType") != tc.wantRecvType {
+				t.Errorf("routeRecvType = %q (sent %v), want %q", q.Get("routeRecvType"), sent, tc.wantRecvType)
+			}
+			if _, sent := q["overlapType"]; sent != (tc.wantOvType != "") || q.Get("overlapType") != tc.wantOvType {
+				t.Errorf("overlapType = %q (sent %v), want %q", q.Get("overlapType"), sent, tc.wantOvType)
+			}
+		})
+	}
+
+	refused := []struct {
+		name    string
+		args    map[string]any
+		wantErr string
+	}{
+		{"routeRecvType ORIGINAL", map[string]any{"routeRecvType": "ORIGINAL"}, "routeRecvType must be"},
+		{"routeRecvType unknown", map[string]any{"routeRecvType": "clean"}, "routeRecvType must be"},
+		{"routeStatus active", map[string]any{"routeStatus": "active"}, "routeStatus must be"},
+		{"routeStatus unknown", map[string]any{"routeStatus": "flapping"}, "routeStatus must be"},
+		{"overlap with original routes only", map[string]any{"routeStatus": "overlap", "includeTranslatedRoutes": false}, "cannot combine with routeType=ORIGINAL or includeTranslatedRoutes=false"},
+		{"overlapType with original routes only", map[string]any{"overlapType": "SEGSHARE_OVERLAP", "includeTranslatedRoutes": false}, "cannot combine with routeType=ORIGINAL or includeTranslatedRoutes=false"},
+		{"overlap with routeType ORIGINAL", map[string]any{"routeStatus": "overlap", "routeType": "ORIGINAL"}, "cannot combine with routeType=ORIGINAL or includeTranslatedRoutes=false"},
+	}
+	for _, tc := range refused {
+		t.Run(tc.name+" is refused without a request", func(t *testing.T) {
+			client, seen := fakePortal(t, map[string]string{})
+			tc.args["type"] = "received"
+			res := callTool(t, newServer(providerFor(client)), "route_get", tc.args)
+			if !res.IsError || !strings.Contains(res.Content[0].Text, tc.wantErr) {
+				t.Fatalf("want error containing %q, got %+v", tc.wantErr, res)
+			}
+			if paths := seen.get(); len(paths) != 0 {
+				t.Fatalf("requests = %v", paths)
+			}
+		})
+	}
+}
