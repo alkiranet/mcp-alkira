@@ -6,8 +6,11 @@ import "github.com/mark3labs/mcp-go/mcp"
 // with mcp.NewToolWithRawSchema get no defaults, so every hint is set.
 var (
 	CreateAnnotations = annotations(false, false, false)
-	UpdateAnnotations = annotations(false, true, true)
-	DeleteAnnotations = annotations(false, true, true)
+	// DestructiveCreateAnnotations mark a create that a delete does not
+	// undo, such as one that places a billable order.
+	DestructiveCreateAnnotations = annotations(false, true, false)
+	UpdateAnnotations            = annotations(false, true, true)
+	DeleteAnnotations            = annotations(false, true, true)
 )
 
 func annotations(readOnly, destructive, idempotent bool) mcp.ToolAnnotation {

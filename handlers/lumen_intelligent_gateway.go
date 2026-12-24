@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"net/url"
 
 	ak "github.com/alkiranet/client-go/tenant"
 	"github.com/mark3labs/mcp-go/mcp"
@@ -40,6 +41,24 @@ func LumenIntelligentGatewayOnRampRegions(client *ak.AlkiraClient) ToolHandler {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
 		return readResult(client.LumenOnRampRegions(cxp, offset, limit))
+	}
+}
+
+// LumenIntelligentGatewayBillingAccounts reads tenant-billing GET
+// /billing-accounts, as the portal gateway form does (karrawa
+// views/multiCloudGateways/SelectLumenBillingAccount.js).
+func LumenIntelligentGatewayBillingAccounts(client *ak.AlkiraClient) ToolHandler {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		offset, limit, err := pagingArgs(request, "0", "100")
+		if err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
+		q := url.Values{"offset": {offset}, "limit": {limit}}
+		if s := request.GetString("search", ""); s != "" {
+			q.Set("search", s)
+		}
+		data, err := client.Get(client.URI + "/billing-accounts?" + q.Encode())
+		return readResult(string(data), err)
 	}
 }
 
