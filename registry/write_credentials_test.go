@@ -487,6 +487,35 @@ func TestCredential_Update(t *testing.T) {
 	}
 }
 
+// A null or empty description clears the stored one. A null expiry is refused, since
+// client-go resends the stored expiry for an unset one.
+func TestCredential_UpdateNullHeader(t *testing.T) {
+	cred := map[string]any{"f5-lb-instance": map[string]any{"userName": "admin", "password": f5Password}}
+	e := newCredEnv(t)
+	seedCreds(e.portal)
+	r := e.call("credential_update", map[string]any{"id": "f-1", "expires": nil, "credential": cred})
+	mustRefuse(t, r, "invalid_arguments", "expires cannot be cleared by this tool: omit it to keep the stored expiry")
+	if n := len(e.portal.requests("")); n != 0 {
+		t.Fatalf("%d requests sent", n)
+	}
+
+	for _, description := range []any{nil, ""} {
+		e := newCredEnv(t)
+		seedCreds(e.portal)
+		r := e.call("credential_update", map[string]any{"id": "f-1", "description": description, "credential": cred})
+		mustOK(t, r)
+		var body map[string]any
+		_ = json.Unmarshal([]byte(e.portal.requests("PUT")[0].Body), &body)
+		if body["description"] != "" || body["expires"] != float64(1999999999) {
+			t.Errorf("description %#v: PUT description %#v, expires %v", description, body["description"], body["expires"])
+		}
+		saved, _, _ := strings.Cut(r.Text, "Previous metadata:")
+		if strings.Contains(saved, `"description"`) {
+			t.Errorf("description %#v: output shows the cleared description: %s", description, r.Text)
+		}
+	}
+}
+
 func TestCredential_DeleteTwoStep(t *testing.T) {
 	e := newCredEnv(t)
 	seedCreds(e.portal)
