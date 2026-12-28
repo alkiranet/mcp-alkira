@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -43,7 +44,40 @@ type RouteSummaryResponse struct {
 	SummaryBySegment map[string]int                `json:"summaryBySegment,omitempty"`
 	SummaryByCXP     map[string]int                `json:"summaryByCXP,omitempty"`
 	PrefixAnalysis   *PrefixAnalysis               `json:"prefixAnalysis,omitempty"`
+	partialRead
 }
+
+// maxRoutesRead is the most routes one tool call reads from the route list.
+const maxRoutesRead = 10000
+
+// partialRead marks an answer built from only some of the matching routes.
+type partialRead struct {
+	Partial    bool   `json:"partial,omitempty"`
+	RoutesRead int    `json:"routesRead,omitempty"`
+	Note       string `json:"note,omitempty"`
+}
+
+// newPartialRead marks a read of read routes out of total. narrow tells the caller how
+// to read the rest with the tool's own inputs when the read stops at maxRoutesRead.
+func newPartialRead(read, total int, narrow string) partialRead {
+	if read >= total {
+		return partialRead{}
+	}
+	reason := "The route service returned no further routes; send the call again."
+	if read >= maxRoutesRead {
+		reason = fmt.Sprintf("One call reads at most %d routes. %s", maxRoutesRead, narrow)
+	}
+	return partialRead{
+		Partial:    true,
+		RoutesRead: read,
+		Note:       fmt.Sprintf("Partial answer: %d of %d routes read. %s", read, total, reason),
+	}
+}
+
+const (
+	narrowAllRoutes    = "Narrow the query with segmentName, connectorType or cxp to read the rest."
+	narrowRouteSummary = "route_get_summary has no filters; use route_get_all with segmentName, connectorType or cxp for a smaller set."
+)
 
 type PrefixAnalysis struct {
 	TotalPrefixes    int            `json:"totalPrefixes"`
@@ -108,8 +142,15 @@ func RouteGet(client *ak.AlkiraClient) func(ctx context.Context, request mcp.Cal
 			return mcp.NewToolResultError("type must be 'received', 'advertised', or 'overlap'"), nil
 		}
 
+		offset, err := pagingNumber(request, "offset")
+		if err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
 		// Auto-optimize limit for better performance
-		limit := request.GetInt("limit", 0)
+		limit, err := pagingNumber(request, "limit")
+		if err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
 		if limit == 0 || limit > 1000 {
 			limit = 100 // Optimal default
 		}
@@ -122,7 +163,7 @@ func RouteGet(client *ak.AlkiraClient) func(ctx context.Context, request mcp.Cal
 				SegmentNames:         request.GetString("segmentNames", ""),
 				CXP:                  request.GetString("cxp", ""),
 				ConnectorID:          request.GetString("connectorId", ""),
-				Offset:               request.GetInt("offset", 0),
+				Offset:               offset,
 				Limit:                limit,
 				Search:               request.GetString("search", ""),
 				PrefixType:           request.GetString("prefixType", ""),
@@ -626,14 +667,13 @@ func RouteSummaryGet(client *ak.AlkiraClient) func(ctx context.Context, request 
 		includeDetails := request.GetBool("includeDetails", false)
 		includePrefixAnalysis := request.GetBool("includePrefixAnalysis", false)
 
-		// Get routes with efficient API-level filtering (avoid fetching ALL routes)
-		allRoutes, err := getAllRoutesWithPaginationOptimized(client, routeType)
+		routes, err := readRoutes(ctx, client, ak.RouteQueryParams{Type: routeType}, 100)
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
 
 		// Generate summary
-		summary := generateRouteSummary(allRoutes, groupBy, includeDetails, includePrefixAnalysis)
+		summary := summarizeRead(routes, groupBy, includeDetails, includePrefixAnalysis, narrowRouteSummary)
 
 		summaryJSON, err := json.Marshal(summary)
 		if err != nil {
@@ -649,44 +689,50 @@ func AllRouteGet(client *ak.AlkiraClient) func(ctx context.Context, request mcp.
 	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		// Extract parameters
 		routeType := request.GetString("type", "received")
-		batchSize := request.GetInt("batchSize", 50)
 		outputFormat := request.GetString("outputFormat", "json")
-		segmentName := request.GetString("segmentName", "")
-		connectorType := request.GetString("connectorType", "")
-		cxp := request.GetString("cxp", "")
-
-		if batchSize > 100 {
-			batchSize = 100
-		}
-
-		// Get all routes with pagination
-		allRoutes, err := getAllRoutesWithPaginationAndFiltering(client, routeType, batchSize, segmentName, connectorType, cxp)
+		batchSize, err := pagingNumber(request, "batchSize")
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
+		if batchSize == 0 {
+			batchSize = 50
+		}
+		batchSize = min(batchSize, 100)
+
+		// Get all routes with pagination
+		routes, err := readRoutes(ctx, client, ak.RouteQueryParams{
+			Type:        routeType,
+			SegmentName: request.GetString("segmentName", ""),
+			EntityType:  request.GetString("connectorType", ""),
+			CXP:         request.GetString("cxp", ""),
+		}, batchSize)
+		if err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
+		}
+		read, total := len(routes.Data), routes.Pagination.Hits
 
 		// Format output
 		switch strings.ToLower(outputFormat) {
 		case "summary":
-			summary := generateRouteSummary(allRoutes, "connectorType", false, true)
+			summary := summarizeRead(routes, "connectorType", false, true, narrowAllRoutes)
 			summaryJSON, err := json.Marshal(summary)
 			if err != nil {
 				return mcp.NewToolResultError("Failed to marshal summary: " + err.Error()), nil
 			}
 			return mcp.NewToolResultText(string(summaryJSON)), nil
 		case "count":
-			count := map[string]int{"totalRoutes": len(allRoutes)}
+			count := struct {
+				TotalRoutes int `json:"totalRoutes"`
+				partialRead
+			}{total, newPartialRead(read, total, narrowAllRoutes)}
 			countJSON, _ := json.Marshal(count)
 			return mcp.NewToolResultText(string(countJSON)), nil
 		default:
-			result := ak.RoutesUIResponse{
-				Data: allRoutes,
-				Pagination: ak.PaginationData{
-					Offset: 0,
-					Limit:  len(allRoutes),
-					Hits:   len(allRoutes),
-				},
-			}
+			routes.Pagination = ak.PaginationData{Offset: 0, Limit: read, Hits: total}
+			result := struct {
+				ak.RoutesUIResponse
+				partialRead
+			}{*routes, newPartialRead(read, total, narrowAllRoutes)}
 			routesJSON, err := json.Marshal(result)
 			if err != nil {
 				return mcp.NewToolResultError("Failed to marshal routes: " + err.Error()), nil
@@ -699,75 +745,51 @@ func AllRouteGet(client *ak.AlkiraClient) func(ctx context.Context, request mcp.
 // GetRoutesByConnectorType functionality merged into getRoutes with connectorTypes parameter
 
 // Helper functions for pagination
-// getAllRoutesWithPaginationOptimized uses smarter pagination with reasonable limits
-func getAllRoutesWithPaginationOptimized(client *ak.AlkiraClient, routeType string) ([]ak.RouteUIResult, error) {
-	var allRoutes []ak.RouteUIResult
-	offset := 0
-	limit := 100       // Use optimal batch size
-	maxRoutes := 10000 // Reasonable safety limit to prevent memory issues
 
-	for {
-		params := ak.RouteQueryParams{
-			Type:   routeType,
-			Offset: offset,
-			Limit:  limit,
+// readRoutes reads the route list page by page, up to maxRoutesRead routes. In the
+// result, Pagination.Hits is the number of matching routes, which is more than
+// len(Data) when the read is partial. A cancelled ctx ends the read before the next
+// request; the request in flight finishes, as client-go takes no context for it.
+func readRoutes(ctx context.Context, client *ak.AlkiraClient, query ak.RouteQueryParams, pageSize int) (*ak.RoutesUIResponse, error) {
+	all := &ak.RoutesUIResponse{Data: []ak.RouteUIResult{}}
+	var previous []ak.RouteUIResult
+
+	for len(all.Data) < maxRoutesRead {
+		if err := ctx.Err(); err != nil {
+			return nil, err
 		}
+		// The offset follows the rows received, which can differ from the limit sent.
+		query.Offset, query.Limit = len(all.Data), min(pageSize, maxRoutesRead-len(all.Data))
 
-		response, err := client.GetRoutes(params)
+		response, err := client.GetRoutes(query)
 		if err != nil {
 			return nil, err
 		}
+		all.Pagination.Hits = response.Pagination.Hits
+		all.LatestRouteTimestamp = response.LatestRouteTimestamp
 
-		allRoutes = append(allRoutes, response.Data...)
-
-		// Safety check to prevent infinite loops and memory issues
-		if len(allRoutes) >= maxRoutes {
+		page := response.Data
+		// A repeated page means the offset has no effect, so no further page is new.
+		if len(page) == 0 || reflect.DeepEqual(page, previous) {
 			break
 		}
-
-		if len(response.Data) < limit {
+		all.Data = append(all.Data, page...)
+		// An offset at the end of the list is refused if the list shrinks, so stop at the total.
+		if hits := all.Pagination.Hits; len(page) < query.Limit || hits > 0 && len(all.Data) >= hits {
 			break
 		}
-
-		offset += limit
+		previous = page
 	}
 
-	return allRoutes, nil
+	all.Data = all.Data[:min(len(all.Data), maxRoutesRead)]
+	all.Pagination.Hits = max(all.Pagination.Hits, len(all.Data))
+	return all, nil
 }
 
-func getAllRoutesWithPaginationAndFiltering(client *ak.AlkiraClient, routeType string, batchSize int, segmentName, connectorType, cxp string) ([]ak.RouteUIResult, error) {
-	var allRoutes []ak.RouteUIResult
-	offset := 0
-	maxRoutes := 10000 // Safety limit
-
-	for {
-		params := ak.RouteQueryParams{
-			Type:        routeType,
-			Offset:      offset,
-			Limit:       batchSize,
-			SegmentName: segmentName,
-			EntityType:  connectorType,
-			CXP:         cxp,
-		}
-
-		response, err := client.GetRoutes(params)
-		if err != nil {
-			return nil, err
-		}
-
-		allRoutes = append(allRoutes, response.Data...)
-
-		// Safety check to prevent memory issues
-		if len(allRoutes) >= maxRoutes {
-			break
-		}
-
-		if len(response.Data) < batchSize {
-			break
-		}
-
-		offset += batchSize
-	}
-
-	return allRoutes, nil
+// summarizeRead summarizes the routes of a readRoutes result.
+func summarizeRead(routes *ak.RoutesUIResponse, groupBy string, includeDetails, includePrefixAnalysis bool, narrow string) *RouteSummaryResponse {
+	summary := generateRouteSummary(routes.Data, groupBy, includeDetails, includePrefixAnalysis)
+	summary.TotalRoutes = routes.Pagination.Hits
+	summary.partialRead = newPartialRead(len(routes.Data), routes.Pagination.Hits, narrow)
+	return summary
 }

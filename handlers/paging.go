@@ -20,6 +20,15 @@ func pagingArgs(request mcp.CallToolRequest, defOffset, defLimit string) (offset
 	return offset, limit, nil
 }
 
+// pagingNumber returns a paging argument as a number, and 0 when it is absent.
+func pagingNumber(request mcp.CallToolRequest, name string) (int, error) {
+	v, err := pagingArg(request, name, "0")
+	if err != nil {
+		return 0, err
+	}
+	return strconv.Atoi(v)
+}
+
 // pagingArg accepts a non-negative integer given as a JSON number or a decimal string.
 func pagingArg(request mcp.CallToolRequest, name, def string) (string, error) {
 	switch v := request.GetArguments()[name].(type) {
