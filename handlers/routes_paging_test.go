@@ -307,7 +307,7 @@ func TestRoutePartialNote(t *testing.T) {
 		{"route_get_all at the limit", AllRouteGet, &routeService{total: 10050},
 			"at most 10000 routes. Narrow the query with segmentName, connectorType or cxp", "returned no further"},
 		{"route_get_summary at the limit", RouteSummaryGet, &routeService{total: 10050},
-			"use route_get_all with segmentName, connectorType or cxp", "Narrow the query"},
+			"Narrow the query with segmentName or cxp", "returned no further"},
 		{"route_get_all short read", AllRouteGet, &routeService{total: 100, hits: 130},
 			"100 of 130 routes read. The route service returned no further routes", "10000"},
 		{"route_get_summary short read", RouteSummaryGet, &routeService{total: 100, hits: 130},
