@@ -3844,7 +3844,7 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
-    "description": "Get details of one CXP peering gateway attachment by its ID; a missing ID answers an empty result.",
+    "description": "Get details of one CXP peering gateway attachment by its ID; a missing ID answers a not found error.",
     "inputSchema": {
       "properties": {
         "attachmentId": {
@@ -3913,7 +3913,7 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
-    "description": "Get details of one CXP peering gateway by its ID; a missing ID answers an empty result.",
+    "description": "Get details of one CXP peering gateway by its ID; a missing ID answers a not found error.",
     "inputSchema": {
       "properties": {
         "peeringGatewayId": {

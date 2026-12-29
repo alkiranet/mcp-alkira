@@ -164,11 +164,15 @@ func (ac *AlkiraClient) get(uri string, maxBody int64) ([]byte, error) {
 	if maxBody > 0 && response.StatusCode == 200 {
 		body = io.LimitReader(body, maxBody+1)
 	}
-	data, _ := ioutil.ReadAll(body)
+	data, readErr := ioutil.ReadAll(body)
 	logf("DEBUG", "client-get(%s) %d RSP: %s", requestId, response.StatusCode, redactBody(data))
 
 	if response.StatusCode != 200 {
 		return nil, newHTTPError("client-get("+requestId+")", response.StatusCode, data, nil, fmt.Sprintf("client-get(%s): %d %s", requestId, response.StatusCode, string(data)))
+	}
+
+	if readErr != nil {
+		return nil, fmt.Errorf("client-get(%s) failed to read response body, %w", requestId, readErr)
 	}
 
 	return data, nil
