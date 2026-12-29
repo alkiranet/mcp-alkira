@@ -172,9 +172,9 @@ func CredentialTools(g schemagen.Generator) []mcp.Tool {
 	updName := cloneSchema(head["name"])
 	updName["description"] = "New name; omitted keeps the stored name."
 	updDesc := cloneSchema(head["description"])
-	updDesc["description"] = "New description; omitted keeps the stored description."
+	updDesc["description"] = "New description; omitted keeps the stored description, an empty string clears it."
 	updExp := cloneSchema(expires)
-	updExp["description"] = "New expiry in epoch seconds; omitted keeps the stored expiry."
+	updExp["description"] = "New expiry in epoch seconds; omitted keeps the stored expiry. A stored expiry cannot be cleared: null is refused."
 	updateProps := map[string]any{
 		"id": credentialIDSchema(), "name": updName, "description": updDesc, "expires": updExp,
 		"credential": credentialArg(g, updKinds, true, ", secrets included: the stored values cannot be read back, so every field is sent again"),

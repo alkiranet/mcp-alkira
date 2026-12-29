@@ -301,7 +301,7 @@ func WriteCreate[T any](p *WritePipeline, f WriteFamily[T]) func(*ak.AlkiraClien
 				return res, nil
 			}
 			raw, _ := json.Marshal(args["body"])
-			if err := w.p.schema.Validate(w.rules, raw, schemagen.Create); err != nil {
+			if err := w.p.validateInput(w.rules, raw, schemagen.Create, nil, familyMaskAdvice(schemagen.Create)); err != nil {
 				return invalidArgs(err), nil
 			}
 			if err := refuseMaskedURL(args["body"], w.f.URLKeys); err != nil {
@@ -396,7 +396,7 @@ func WriteUpdate[T any](p *WritePipeline, f WriteFamily[T]) func(*ak.AlkiraClien
 			var patch []byte
 			if args["patch"] != nil {
 				patch, _ = json.Marshal(args["patch"])
-				if err := w.p.schema.Validate(w.rules, patch, schemagen.Patch); err != nil {
+				if err := w.p.validateInput(w.rules, patch, schemagen.Patch, w.f.Descriptor.IDMatchedArrays, familyMaskAdvice(schemagen.Patch)); err != nil {
 					return invalidArgs(err), nil
 				}
 				if err := refuseMaskedURL(args["patch"], w.f.URLKeys); err != nil {

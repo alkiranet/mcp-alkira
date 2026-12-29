@@ -156,6 +156,20 @@ func (p *WritePipeline) credentialHeader(args map[string]any, mode schemagen.Mod
 	return h, nil
 }
 
+// credentialKept names, per type, the secret the backend copies from the
+// stored credential when an update leaves it out (AK-78990 AC-G1.3).
+var credentialKept = map[string]string{"ftntfw": "alkiraAdminPassword", "pan": "licenseKey", "paninstance": "authCode"}
+
+// credentialMaskAdvice says what an update of type typ sends in place of the mask.
+func credentialMaskAdvice(typ string) func(maskedSecret) string {
+	return func(m maskedSecret) string {
+		if m.path == credentialKept[typ] {
+			return "omit it to keep the stored value, or send the real secret"
+		}
+		return "send the real secret: an update replaces the whole credential, and the stored secret cannot be read back"
+	}
+}
+
 // credentialRedaction holds every string value of a credential body, secret
 // or not, so backend text never echoes any of them. The validators of
 // credentials-java quote a part of a refused password, so an error on a
@@ -200,7 +214,7 @@ func CredentialCreate(p *WritePipeline) func(*ak.AlkiraClient) ToolHandler {
 			if err != nil {
 				return mcp.NewToolResultError(err.Error()), nil
 			}
-			if err := p.schema.Validate(rules, raw, schemagen.Create); err != nil {
+			if err := p.validateInput(rules, raw, schemagen.Create, nil, func(maskedSecret) string { return "send the real secret" }); err != nil {
 				return invalidArgs(fmt.Errorf("credential.%s: %w", k.Type, err)), nil
 			}
 			ctx, done, err := w.lockedWrite(ctx, client, "create\x00"+k.Type+"\x00"+head.Name)
@@ -253,11 +267,18 @@ func CredentialUpdate(p *WritePipeline) func(*ak.AlkiraClient) ToolHandler {
 			if err != nil {
 				return invalidArgs(err), nil
 			}
+			if d, set := args["description"]; set && d == nil {
+				// client-go resends the stored description for a nil one.
+				head.Description = new(string)
+			}
+			if e, set := args["expires"]; set && e == nil {
+				return invalidArgs(errors.New("expires cannot be cleared by this tool: omit it to keep the stored expiry, or send a new one in epoch seconds")), nil
+			}
 			rules, err := k.Rules()
 			if err != nil {
 				return mcp.NewToolResultError(err.Error()), nil
 			}
-			if err := p.schema.Validate(rules, raw, schemagen.Create); err != nil {
+			if err := p.validateInput(rules, raw, schemagen.Create, nil, credentialMaskAdvice(k.Type)); err != nil {
 				return invalidArgs(fmt.Errorf("credential.%s: %w", k.Type, err)), nil
 			}
 			ctx, done, err := w.lockedWrite(ctx, client, "id\x00"+id)

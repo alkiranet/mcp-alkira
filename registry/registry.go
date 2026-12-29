@@ -336,12 +336,13 @@ func Register(srv *server.MCPServer, get handlers.ClientProvider, opts ...handle
 type writeFamily struct {
 	Name       string
 	Descriptor ak.Descriptor
+	rules      func() []ak.FieldRule
 	register   func(srv *server.MCPServer, get handlers.ClientProvider, p *handlers.WritePipeline)
 }
 
 // family wraps f for writeFamilies.
 func family[T any](f handlers.WriteFamily[T]) writeFamily {
-	return writeFamily{Name: f.Name, Descriptor: f.Descriptor, register: func(srv *server.MCPServer, get handlers.ClientProvider, p *handlers.WritePipeline) {
+	return writeFamily{Name: f.Name, Descriptor: f.Descriptor, rules: f.Rules, register: func(srv *server.MCPServer, get handlers.ClientProvider, p *handlers.WritePipeline) {
 		writes.RegisterType(srv, get, p, f)
 	}}
 }
