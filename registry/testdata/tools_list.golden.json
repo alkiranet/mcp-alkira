@@ -4447,7 +4447,7 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
-    "description": "Retrieve detailed route information from the routes cache. Examples: Get received routes for segment 'Seg1', Find routes for connector ID 60, Search routes containing 'customer'. Returns route objects with connector details, BGP attributes, segment assignments, and inter-CXP relationships. Requires pagination for large datasets (use limit=100). For advertised routes, specify segmentName or cxp. Common combinations: type+segmentName, type+connectorId+segmentName, type+cxp.",
+    "description": "Retrieve detailed route information from the routes cache. Examples: Get received routes for segment 'Seg1', Find routes for connector ID 60, Search routes containing 'customer'. Returns route objects with connector details, segment assignments, and inter-CXP relationships. Requires pagination for large datasets (use limit=100). Advertised routes need both segmentName and cxp. Common combinations: type+segmentName, type+connectorId+segmentName, type+cxp.",
     "inputSchema": {
       "properties": {
         "connectorId": {
@@ -4455,7 +4455,7 @@
           "type": "string"
         },
         "connectorTypes": {
-          "description": "Comma-separated list of connector types (e.g., 'AWS_VPC,AZURE_VNET,IP_SEC')",
+          "description": "Comma-separated list of connector types; returns the routes of every listed type (e.g., 'AWS_VPC,AZURE_VNET,IP_SEC'). A list filters all routes, up to 10,000; offset, limit and hits count the matches",
           "type": "string"
         },
         "cxp": {
@@ -4467,7 +4467,7 @@
           "type": "string"
         },
         "entityType": {
-          "description": "Filter by entity type: 'IP-SEC', 'VPC', etc.",
+          "description": "Filter by one connector type (e.g., 'IP_SEC', 'AWS_VPC', 'AZURE_VNET')",
           "type": "string"
         },
         "group": {
@@ -4475,11 +4475,11 @@
           "type": "string"
         },
         "includeSharedRoutes": {
-          "description": "Include segment resource shared routes (default: true)",
+          "description": "Include segment resource shared routes (default: true). false keeps local routes only and overrides prefixType",
           "type": "boolean"
         },
         "includeTranslatedRoutes": {
-          "description": "Include NAT translated routes (default: true)",
+          "description": "Include NAT translated routes (default: true). false keeps original routes only, which also drops overlapping routes",
           "type": "boolean"
         },
         "limit": {
@@ -4487,7 +4487,7 @@
           "type": "number"
         },
         "lpmPrefix": {
-          "description": "Longest Prefix Match search for IP address. If connectorId provided, searches on that connector; otherwise searches across segments (e.g., '0.0.0.0', '10.1.0.0')",
+          "description": "Longest Prefix Match search for an IP address, not a CIDR. With connectorId it searches that connector and needs segmentName; otherwise it searches across segments (e.g., '0.0.0.0', '10.1.0.0')",
           "type": "string"
         },
         "offset": {
@@ -4495,7 +4495,7 @@
           "type": "number"
         },
         "outputFormat": {
-          "description": "Output format: json, table, csv, summary (default: json)",
+          "description": "Output format: json, table, csv, summary (default: json). Every format reports the total number of matching routes",
           "type": "string"
         },
         "overlapType": {
@@ -4503,11 +4503,11 @@
           "type": "string"
         },
         "prefix": {
-          "description": "Exact match prefix filter, as a plain CIDR (e.g., '10.1.1.0/24')",
+          "description": "Keeps the routes whose prefix contains this text. A text match, not a CIDR match: '10.1.1.0/24' also matches '110.1.1.0/24'",
           "type": "string"
         },
         "prefixRange": {
-          "description": "Filter by IP prefix range (e.g., '10.0.0.0/8', '192.168.0.0/16')",
+          "description": "Keep the routes whose whole prefix is inside this IPv4 or IPv6 CIDR (e.g., '10.0.0.0/8', '2001:db8::/32'). 10.0.0.0/8 is not inside 10.0.0.0/16, and a default route matches only 0.0.0.0/0 or ::/0. Filters all routes, up to 10,000; offset, limit and hits count the matches",
           "type": "string"
         },
         "prefixType": {
@@ -4523,11 +4523,11 @@
           "type": "string"
         },
         "search": {
-          "description": "Search across all fields, returns routes matching the term (e.g., 'Ipsec', 'customer')",
+          "description": "Case-insensitive text search over segment name, route type and connector name, type and instance name; also matches text in the prefix. Comma-separated terms match any one; put no space after a comma, as it becomes part of the term. CXP names are not searched, use cxp (e.g., 'customer', 'IP_SEC')",
           "type": "string"
         },
         "segmentId": {
-          "description": "Filter by segment ID (numeric identifier like 12)",
+          "description": "Segment ID (numeric identifier like 12). Applied only together with connectorId, to keep that connector's routes of the segment; use segmentName to filter by segment. Not accepted for advertised routes",
           "type": "string"
         },
         "segmentName": {
@@ -4547,7 +4547,7 @@
           "type": "string"
         },
         "type": {
-          "description": "Routes type cache to pull: 'received' (routes learned by Alkira) or 'advertised' (routes Alkira advertises to connectors)",
+          "description": "Routes to pull: 'received' (routes learned by Alkira), 'advertised' (routes Alkira advertises to connectors; needs segmentName and cxp) or 'overlap' (received routes with conflicting prefixes)",
           "type": "string"
         }
       },
@@ -4573,11 +4573,11 @@
           "type": "number"
         },
         "connectorType": {
-          "description": "Filter by connector type (SAAS, REMOTE_ACCESS, AWS_VPC, etc.)",
+          "description": "Filter by one connector type (e.g., 'SAAS', 'REMOTE_ACCESS', 'AWS_VPC'). For a list use route_get with connectorTypes",
           "type": "string"
         },
         "cxp": {
-          "description": "Filter by Cloud Exchange Point",
+          "description": "Filter by Cloud Exchange Point; required with segmentName for advertised routes",
           "type": "string"
         },
         "outputFormat": {
@@ -4585,11 +4585,11 @@
           "type": "string"
         },
         "segmentName": {
-          "description": "Filter by segment name",
+          "description": "Filter by segment name; required with cxp for advertised routes",
           "type": "string"
         },
         "type": {
-          "description": "Route type: 'received', 'advertised', or 'overlap' (required)",
+          "description": "Route type (required): 'received', 'advertised' (needs segmentName and cxp) or 'overlap' (received routes with conflicting prefixes)",
           "type": "string"
         }
       },
@@ -4607,7 +4607,7 @@
       "idempotentHint": false,
       "openWorldHint": true
     },
-    "description": "Get the number of received routes matching specified criteria. More efficient than route_get_all for count-only queries. Useful for: checking route table sizes before pagination, monitoring route growth, validating filter effectiveness before full data retrieval. Counts received routes only; for advertised routes use route_get_all with type 'advertised'.",
+    "description": "Get the number of received routes matching specified criteria. More efficient than route_get_all for count-only queries. Useful for: checking route table sizes before pagination, monitoring route growth, validating filter effectiveness before full data retrieval. Counts received routes only; for advertised routes use route_get_all with type 'advertised', segmentName and cxp.",
     "inputSchema": {
       "properties": {
         "connectorId": {
@@ -4623,7 +4623,7 @@
           "type": "string"
         },
         "entityType": {
-          "description": "Filter by entity type: 'IP-SEC', 'VPC', etc.",
+          "description": "Filter by one connector type (e.g., 'IP_SEC', 'AWS_VPC', 'AZURE_VNET')",
           "type": "string"
         },
         "group": {
@@ -4631,7 +4631,7 @@
           "type": "string"
         },
         "lpmPrefix": {
-          "description": "Longest Prefix Match search for IP address (e.g., '0.0.0.0', '10.1.0.0')",
+          "description": "Longest Prefix Match search for an IP address, not a CIDR; with connectorId it needs segmentName (e.g., '0.0.0.0', '10.1.0.0')",
           "type": "string"
         },
         "overlapType": {
@@ -4639,7 +4639,7 @@
           "type": "string"
         },
         "prefix": {
-          "description": "Exact match prefix filter, as a plain CIDR (e.g., '10.1.1.0/24')",
+          "description": "Keeps the routes whose prefix contains this text. A text match, not a CIDR match: '10.1.1.0/24' also matches '110.1.1.0/24'",
           "type": "string"
         },
         "prefixType": {
@@ -4651,7 +4651,7 @@
           "type": "string"
         },
         "search": {
-          "description": "Search across all fields, returns routes matching the term (e.g., 'Ipsec', 'customer')",
+          "description": "Case-insensitive text search over segment name, route type and connector name, type and instance name; also matches text in the prefix. Comma-separated terms match any one; put no space after a comma, as it becomes part of the term. CXP names are not searched, use cxp (e.g., 'customer', 'IP_SEC')",
           "type": "string"
         },
         "segmentId": {
@@ -4693,8 +4693,12 @@
     "description": "Get aggregated route analytics grouped by connector type, segment, or CXP. Provides route distribution insights, connector utilization, and network topology understanding. Use includeDetails for per-connector breakdowns. Reads at most 10,000 routes; above that the answer is marked partial and totalRoutes gives the real total.",
     "inputSchema": {
       "properties": {
+        "cxp": {
+          "description": "Filter by Cloud Exchange Point; required with segmentName for advertised routes",
+          "type": "string"
+        },
         "groupBy": {
-          "description": "Group routes by: connectorType, segment, cxp, connectorName, prefixRange (default: connectorType)",
+          "description": "Group routes by: connectorType, segment, cxp (default: connectorType)",
           "type": "string"
         },
         "includeDetails": {
@@ -4705,8 +4709,12 @@
           "description": "Include IP prefix range analysis (default: false)",
           "type": "boolean"
         },
+        "segmentName": {
+          "description": "Filter by segment name; required with cxp for advertised routes",
+          "type": "string"
+        },
         "type": {
-          "description": "Route type: 'received', 'advertised', or 'overlap' (required)",
+          "description": "Route type (required): 'received', 'advertised' (needs segmentName and cxp) or 'overlap' (received routes with conflicting prefixes)",
           "type": "string"
         }
       },
