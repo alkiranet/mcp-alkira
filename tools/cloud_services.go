@@ -47,7 +47,7 @@ func PeeringGatewayCxpGetAll() mcp.Tool {
 }
 
 func PeeringGatewayCxpGetById() mcp.Tool {
-	return cloudGetByID("peering_gateway_cxp_get_by_id", "Get details of one CXP peering gateway by its ID; a missing ID answers an empty result.", "peeringGatewayId", "Peering gateway ID.")
+	return cloudGetByID("peering_gateway_cxp_get_by_id", "Get details of one CXP peering gateway by its ID; a missing ID answers a not found error.", "peeringGatewayId", "Peering gateway ID.")
 }
 
 func PeeringGatewayCxpAttachmentGetAll() mcp.Tool {
@@ -60,7 +60,7 @@ func PeeringGatewayCxpAttachmentGetAll() mcp.Tool {
 }
 
 func PeeringGatewayCxpAttachmentGetById() mcp.Tool {
-	return cloudGetByID("peering_gateway_cxp_attachment_get_by_id", "Get details of one CXP peering gateway attachment by its ID; a missing ID answers an empty result.", "attachmentId", "Attachment ID.")
+	return cloudGetByID("peering_gateway_cxp_attachment_get_by_id", "Get details of one CXP peering gateway attachment by its ID; a missing ID answers a not found error.", "attachmentId", "Attachment ID.")
 }
 
 func ServiceBluecatGetAll() mcp.Tool {

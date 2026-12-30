@@ -86,6 +86,10 @@ func (ac *AlkiraClient) GetAlertsSummary(alertStatus string, alertType string, a
 	uri.RawQuery = q.Encode()
 	data, err := ac.Get(uri.String())
 
+	if err != nil {
+		return "", fmt.Errorf("GetAlertsSummary: %w", err)
+	}
+
 	var result DataWithPagination[Alert]
 
 	err = json.Unmarshal([]byte(data), &result)

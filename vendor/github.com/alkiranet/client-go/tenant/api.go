@@ -10,9 +10,11 @@
 package tenant
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"path"
 
 	"github.com/alpkeskin/gotoon"
 )
@@ -243,7 +245,21 @@ func (a *AlkiraApi[T]) GetById(id string) (string, error) {
 		return "", err
 	}
 
+	if emptyBodyIsNotFound[T]() && len(bytes.TrimSpace(data)) == 0 {
+		return "", fmt.Errorf("%w: GET id %s in %s answered an empty body", ErrNotFound, id, path.Base(a.Uri))
+	}
+
 	return string(data), nil
+}
+
+// emptyBodyIsNotFound reports whether TPS can answer a GET by id of a missing
+// T with 200 and no body.
+func emptyBodyIsNotFound[T any]() bool {
+	switch any((*T)(nil)).(type) {
+	case *PeeringGatewayCxp, *PeeringGatewayCxpAttachmentConfig, *PeeringGatewayAwsTgw, *PeeringGatewayAwsTgwAttachment:
+		return true
+	}
+	return false
 }
 
 // GetByName get a resource by its name
