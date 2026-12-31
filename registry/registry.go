@@ -342,6 +342,8 @@ type writeFamily struct {
 	billable                     bool
 	createConfirm, updateConfirm bool
 	urlKeys                      []string
+	// noReadTool is set for a family registered without read tools.
+	noReadTool bool
 	// atOnce is nil when the family has no AtOnce.
 	atOnce   func(verb string) string
 	register func(srv *server.MCPServer, get handlers.ClientProvider, p *handlers.WritePipeline)

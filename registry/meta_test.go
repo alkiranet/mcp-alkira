@@ -1,6 +1,7 @@
 package registry
 
 import (
+	"context"
 	"encoding/json"
 	"reflect"
 	"regexp"
@@ -342,6 +343,10 @@ func TestToolMeta_EveryWriteToolComplete(t *testing.T) {
 	if len(m) != len(tools) {
 		t.Fatalf("%d metas for %d tools", len(m), len(tools))
 	}
+	noReadTool := map[string]bool{}
+	for _, f := range writeFamilies {
+		noReadTool[f.Name] = f.noReadTool
+	}
 	placeholder := regexp.MustCompile(`\{[^}]*\}`)
 	writes := 0
 	for _, tl := range tools {
@@ -388,13 +393,15 @@ func TestToolMeta_EveryWriteToolComplete(t *testing.T) {
 		if _, ok := tl.InputSchema.Properties[r.IDArg]; !ok {
 			t.Errorf("%s: idArg %q is not a property", tl.Name, r.IDArg)
 		}
-		if got.Family != testfamily.Family.Name {
-			read, ok := byName[r.ReadTool]
-			if !ok || !isReadOnly(read) {
-				t.Errorf("%s: readTool %q is not a registered read tool", tl.Name, r.ReadTool)
-			} else if !slices.Equal(read.InputSchema.Required, []string{r.ReadIDArg}) {
-				t.Errorf("%s: readTool %s requires %v, readIdArg %q", tl.Name, r.ReadTool, read.InputSchema.Required, r.ReadIDArg)
+		read, ok := byName[r.ReadTool]
+		if noReadTool[got.Family] {
+			if r.ReadTool != "" || r.ReadIDArg != "" {
+				t.Errorf("%s: family without read tools has readTool %q readIdArg %q", tl.Name, r.ReadTool, r.ReadIDArg)
 			}
+		} else if !ok || !isReadOnly(read) {
+			t.Errorf("%s: readTool %q is not a registered read tool", tl.Name, r.ReadTool)
+		} else if !slices.Equal(read.InputSchema.Required, []string{r.ReadIDArg}) {
+			t.Errorf("%s: readTool %s requires %v, readIdArg %q", tl.Name, r.ReadTool, read.InputSchema.Required, r.ReadIDArg)
 		}
 		if !strings.HasPrefix(r.RestPath, "/") || strings.Count(r.RestPath, "{id}") != 1 {
 			t.Errorf("%s: restPath %q", tl.Name, r.RestPath)
@@ -430,11 +437,13 @@ func TestToolMeta_RefusesUnprovisionedFamilyWithoutEffects(t *testing.T) {
 	f.Name, f.Descriptor.Provisionable, f.Effects = "widget_at_once", false, handlers.Effects{}
 	saved := writeFamilies
 	t.Cleanup(func() { writeFamilies = saved })
-	writeFamilies = append(slices.Clone(saved), family(f))
+	w := family(f)
+	w.noReadTool = true
+	writeFamilies = append(slices.Clone(saved), w)
 	srv := server.NewMCPServer("t", "0")
-	family(f).register(srv, noClient, mustPipeline(t))
+	w.register(srv, noClient, mustPipeline(t))
 	_, err := ToolMeta(listTools(t, srv))
-	if err == nil || !strings.Contains(err.Error(), "widget_at_once") {
+	if err == nil || !strings.Contains(err.Error(), "write family widget_at_once") {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -444,11 +453,13 @@ func TestToolMeta_RefusesProvisionedFamilyWithEffects(t *testing.T) {
 	f.Name, f.Descriptor.Provisionable, f.Effects = "widget_staged", true, handlers.AllLive
 	saved := writeFamilies
 	t.Cleanup(func() { writeFamilies = saved })
-	writeFamilies = append(slices.Clone(saved), family(f))
+	w := family(f)
+	w.noReadTool = true
+	writeFamilies = append(slices.Clone(saved), w)
 	srv := server.NewMCPServer("t", "0")
-	family(f).register(srv, noClient, mustPipeline(t))
+	w.register(srv, noClient, mustPipeline(t))
 	_, err := ToolMeta(listTools(t, srv))
-	if err == nil || !strings.Contains(err.Error(), "widget_staged") {
+	if err == nil || !strings.Contains(err.Error(), "write family widget_staged") {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -672,5 +683,162 @@ func TestSecretPaths_Branches(t *testing.T) {
 	}
 	if got := sortedPaths(nil); got == nil || len(got) != 0 {
 		t.Errorf("sortedPaths(nil) = %#v", got)
+	}
+}
+
+// inProcessTools returns srv's tools/list answer as HandleMessage returns it,
+// without a JSON round trip, the way an embedding program reads it.
+func inProcessTools(t *testing.T, srv *server.MCPServer) []mcp.Tool {
+	t.Helper()
+	resp, ok := srv.HandleMessage(context.Background(), json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)).(mcp.JSONRPCResponse)
+	if !ok {
+		t.Fatal("tools/list did not answer with a result")
+	}
+	res, ok := resp.Result.(mcp.ListToolsResult)
+	if !ok {
+		t.Fatalf("tools/list result is %T", resp.Result)
+	}
+	return res.Tools
+}
+
+func TestToolMeta_InProcessToolsMatchDecoded(t *testing.T) {
+	srv := server.NewMCPServer("mcp-alkira", "test")
+	if err := Register(srv, noClient); err != nil {
+		t.Fatal(err)
+	}
+	if err := RegisterWrite(srv, noClient, handlers.WithConfirmKey(make([]byte, 32))); err != nil {
+		t.Fatal(err)
+	}
+	in, err := ToolMeta(inProcessTools(t, srv))
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := ToolMeta(allTools(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(in, decoded) {
+		for name, m := range decoded {
+			if !reflect.DeepEqual(in[name], m) {
+				t.Errorf("%s: in-process %+v, decoded %+v", name, in[name], m)
+			}
+		}
+	}
+	if len(in["connector_ipsec_create"].SecretFields) == 0 {
+		t.Error("connector_ipsec_create: no secretFields in-process")
+	}
+}
+
+func TestToolMeta_RawSchemaErrors(t *testing.T) {
+	ann := mcp.ToolAnnotation{ReadOnlyHint: mcp.ToBoolPtr(false)}
+	bad := mcp.NewToolWithRawSchema("group_create", "", json.RawMessage(`{"type":`))
+	bad.Annotations = ann
+	both := mcp.NewToolWithRawSchema("group_update", "", json.RawMessage(`{"type":"object","properties":{"id":{"type":"string"}}}`))
+	both.InputSchema.Properties = map[string]any{"id": map[string]any{"type": "string"}}
+	both.Annotations = ann
+	_, err := ToolMeta([]mcp.Tool{bad, both})
+	if err == nil || !strings.Contains(err.Error(), "group_create") || !strings.Contains(err.Error(), "group_update") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestToolMeta_WriteToolWithoutValueArgumentRefused(t *testing.T) {
+	ann := mcp.ToolAnnotation{ReadOnlyHint: mcp.ToBoolPtr(false)}
+	tl := func(name, schema string) mcp.Tool {
+		x := mcp.NewToolWithRawSchema(name, "", json.RawMessage(schema))
+		x.Annotations = ann
+		return x
+	}
+	_, err := ToolMeta([]mcp.Tool{
+		tl("group_create", `{"type":"object","properties":{}}`),
+		tl("group_update", `{"type":"object","properties":{"id":{"type":"string"}}}`),
+		tl("credential_create", `{"type":"object","properties":{"name":{"type":"string"}}}`),
+		tl("credential_update", `{"type":"object","properties":{"id":{"type":"string"}}}`),
+	})
+	for _, name := range []string{"group_create", "group_update", "credential_create", "credential_update"} {
+		if err == nil || !strings.Contains(err.Error(), "write tool "+name+":") {
+			t.Errorf("%s not refused: %v", name, err)
+		}
+	}
+}
+
+func TestToolMeta_RefusesFamilyWithoutReadTool(t *testing.T) {
+	f := testfamily.Family
+	f.Name = "widget_unread"
+	saved := writeFamilies
+	t.Cleanup(func() { writeFamilies = saved })
+	writeFamilies = append(slices.Clone(saved), family(f))
+	srv := server.NewMCPServer("t", "0")
+	family(f).register(srv, noClient, mustPipeline(t))
+	tools := listTools(t, srv)
+	_, err := ToolMeta(tools)
+	for _, name := range []string{"widget_unread_update", "widget_unread_delete"} {
+		if err == nil || !strings.Contains(err.Error(), "write tool "+name+": read tool widget_unread_get_by_id") {
+			t.Errorf("%s not refused: %v", name, err)
+		}
+	}
+
+	twoArgs := mcp.NewTool("widget_unread_get_by_id", mcp.WithReadOnlyHintAnnotation(true),
+		mcp.WithString("a", mcp.Required()), mcp.WithString("b", mcp.Required()))
+	_, err = ToolMeta(append(tools, twoArgs))
+	if err == nil || !strings.Contains(err.Error(), "write tool widget_unread_update: read tool widget_unread_get_by_id") {
+		t.Errorf("two required arguments not refused: %v", err)
+	}
+}
+
+func TestToolMeta_UnknownArgumentRefused(t *testing.T) {
+	tools := allTools(t)
+	for _, name := range []string{"group_create", "group_update", "group_delete", "credential_create", "credential_update", "credential_delete"} {
+		t.Run(name, func(t *testing.T) {
+			changed := slices.Clone(tools)
+			i := slices.IndexFunc(changed, func(x mcp.Tool) bool { return x.Name == name })
+			props := map[string]any{"stray": map[string]any{"type": "string"}}
+			for k, v := range changed[i].InputSchema.Properties {
+				props[k] = v
+			}
+			changed[i].InputSchema.Properties = props
+			_, err := ToolMeta(changed)
+			if err == nil || !strings.Contains(err.Error(), "write tool "+name+": argument stray") {
+				t.Errorf("err = %v", err)
+			}
+		})
+	}
+}
+
+func TestSecretValuePaths_Combinators(t *testing.T) {
+	str := map[string]any{"type": "string"}
+	rules := []ak.FieldRule{{Name: "v"}}
+	ok := map[string]any{"type": "object", "properties": map[string]any{
+		"v": map[string]any{"oneOf": []any{str, map[string]any{"type": "null"}}},
+	}}
+	if _, err := secretPaths(ok, rules, nil, "/body"); err != nil {
+		t.Errorf("scalar oneOf refused: %v", err)
+	}
+	for _, comb := range []string{"oneOf", "anyOf", "allOf"} {
+		for name, branch := range map[string]map[string]any{
+			"properties":           {"type": "object", "properties": map[string]any{"psk": str}},
+			"items":                {"type": "array", "items": str},
+			"additionalProperties": {"type": "object", "additionalProperties": str},
+		} {
+			node := map[string]any{"type": "object", "properties": map[string]any{
+				"v": map[string]any{comb: []any{str, branch}},
+			}}
+			if _, err := secretPaths(node, rules, nil, "/body"); err == nil || !strings.Contains(err.Error(), "/body/v") {
+				t.Errorf("%s branch with %s: err = %v", comb, name, err)
+			}
+		}
+	}
+}
+
+func TestToolMeta_ReadOnlyWriteToolRefused(t *testing.T) {
+	var tools []mcp.Tool
+	for _, name := range []string{"group_create", "group_update", "group_delete", "credential_create", "credential_update", "credential_delete"} {
+		tools = append(tools, mcp.NewTool(name, mcp.WithReadOnlyHintAnnotation(true)))
+	}
+	_, err := ToolMeta(append(tools, mcp.NewTool("group_get_by_id", mcp.WithReadOnlyHintAnnotation(true))))
+	for _, tl := range tools {
+		if err == nil || !strings.Contains(err.Error(), "write tool "+tl.Name+": annotated read-only") {
+			t.Errorf("%s not refused: %v", tl.Name, err)
+		}
 	}
 }

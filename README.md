@@ -167,9 +167,12 @@ every family is served. Read tools are always served.
 `registry.ToolMeta` on the `tools/list` result to get, for each tool,
 its family and verb, its effect (`staged`, `internal`, `live`, or
 `read` for read tools and `tenant_network_validate`), whether the create
-is billable, whether the call takes two steps, and for an update or
-delete the object it changes: the id argument, the read tool that shows
-the object and the REST path of that object.
+is billable, whether the call takes two steps, its secret fields (the
+paths into the arguments whose values are secret, `*` standing for any
+array index or map key), and for an update or delete the object it
+changes: the id argument, the read tool that shows the object and the
+REST path of that object. It returns an error, not partial metadata,
+when it cannot place a write tool or tell an argument's secrecy.
 
 ## BUILD
 

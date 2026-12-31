@@ -5,5 +5,7 @@ package registry
 import "github.com/alkiranet/mcp-alkira/internal/testfamily"
 
 func init() {
-	writeFamilies = append(writeFamilies, family(testfamily.Family))
+	f := family(testfamily.Family)
+	f.noReadTool = true
+	writeFamilies = append(writeFamilies, f)
 }

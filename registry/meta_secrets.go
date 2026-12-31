@@ -1,7 +1,9 @@
 package registry
 
 import (
+	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -14,29 +16,62 @@ import (
 // field values.
 var familySecretArgs = []string{"body", "patch", "add", "remove"}
 
-// familySecrets returns the secret field paths of tool t of family f.
-func familySecrets(t mcp.Tool, f writeFamily) ([]string, error) {
+// familyArgs and credentialArgs are the top-level arguments a family's or
+// the credential write tools may take; any other argument's values are
+// never checked for secrets.
+var (
+	familyArgs     = append([]string{"id", "confirmCode"}, familySecretArgs...)
+	credentialArgs = []string{"id", "confirmCode", "credential", "name", "description", "expires", "type"}
+)
+
+// unknownArgs returns an error naming the arguments of t outside allowed.
+func unknownArgs(t mcp.Tool, allowed []string) error {
+	var unknown []string
+	for _, k := range slices.Sorted(maps.Keys(t.InputSchema.Properties)) {
+		if !slices.Contains(allowed, k) {
+			unknown = append(unknown, k)
+		}
+	}
+	if unknown == nil {
+		return nil
+	}
+	return fmt.Errorf("argument %s: not one whose secrets are known", strings.Join(unknown, ", "))
+}
+
+// familySecrets returns the secret field paths of tool t of family f. A
+// create or update without a value argument is an error: its values could
+// not be checked.
+func familySecrets(t mcp.Tool, f writeFamily, verb string) ([]string, error) {
 	rules := f.rules()
 	var out []string
+	found := false
 	for _, arg := range familySecretArgs {
 		node, ok := t.InputSchema.Properties[arg].(map[string]any)
 		if !ok {
 			continue
 		}
+		found = true
 		paths, err := secretPaths(node, rules, f.urlKeys, "/"+arg)
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, paths...)
 	}
+	if !found && verb != "delete" {
+		return nil, fmt.Errorf("no %s argument", strings.Join(familySecretArgs, ", "))
+	}
 	return sortedPaths(out), nil
 }
 
 // credentialSecrets returns the secret field paths of credential tool t, one
-// set per credential type its credential argument takes.
-func credentialSecrets(t mcp.Tool) ([]string, error) {
+// set per credential type its credential argument takes. A create or update
+// without a credential object is an error.
+func credentialSecrets(t mcp.Tool, verb string) ([]string, error) {
 	cred, _ := t.InputSchema.Properties["credential"].(map[string]any)
-	kinds, _ := cred["properties"].(map[string]any)
+	kinds, ok := cred["properties"].(map[string]any)
+	if !ok && verb != "delete" {
+		return nil, errors.New("no credential object argument")
+	}
 	var out []string
 	for typ, node := range kinds {
 		kind, ok := ak.CredentialKindOf(typ)
@@ -64,6 +99,9 @@ func credentialSecrets(t mcp.Tool) ([]string, error) {
 // item or map value adds the segment "*". A property without a rule is an
 // error: its secrecy is unknown.
 func secretPaths(node map[string]any, rules []ak.FieldRule, urlKeys []string, prefix string) ([]string, error) {
+	if err := scalarCombinators(node, prefix); err != nil {
+		return nil, err
+	}
 	props, _ := node["properties"].(map[string]any)
 	var out []string
 	for k, v := range props {
@@ -92,6 +130,9 @@ func secretValuePaths(node map[string]any, fields []ak.FieldRule, urlKeys []stri
 	if node == nil {
 		return nil, nil
 	}
+	if err := scalarCombinators(node, prefix); err != nil {
+		return nil, err
+	}
 	if _, ok := node["properties"]; ok {
 		return secretPaths(node, fields, urlKeys, prefix)
 	}
@@ -102,6 +143,24 @@ func secretValuePaths(node map[string]any, fields []ak.FieldRule, urlKeys []stri
 		return secretValuePaths(values, fields, urlKeys, prefix+"/*")
 	}
 	return nil, nil
+}
+
+// scalarCombinators returns an error when a oneOf, anyOf or allOf branch of
+// node has properties, items or additionalProperties: values below such a
+// branch are not walked.
+func scalarCombinators(node map[string]any, prefix string) error {
+	for _, comb := range []string{"oneOf", "anyOf", "allOf"} {
+		branches, _ := node[comb].([]any)
+		for _, b := range branches {
+			bm, _ := b.(map[string]any)
+			for _, k := range []string{"properties", "items", "additionalProperties"} {
+				if _, ok := bm[k]; ok {
+					return fmt.Errorf("%s: %s branch has %s", prefix, comb, k)
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // sortedPaths sorts and de-duplicates paths; never nil.
