@@ -459,3 +459,218 @@ func TestToolMeta_UnknownWriteToolRefused(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestToolMeta_SecretFieldsPinned(t *testing.T) {
+	m, err := ToolMeta(allTools(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string][]string{
+		"group_create":                 {},
+		"billing_tag_create":           {},
+		"connector_ipsec_create":       {"/body/sites/*/presharedKeys"},
+		"connector_ipsec_update":       {},
+		"connector_ipsec_adv_create":   {"/body/gateways/*/tunnels/*/preSharedKey"},
+		"connector_cisco_sdwan_update": {"/patch/ciscoEdgeInfo/*/cloudInitFile"},
+		"connector_versa_sdwan_create": {"/body/localPublicSharedKey", "/body/remotePublicSharedKey"},
+		"service_zscaler_create":       {"/body/ipsecConfiguration/preSharedKey"},
+		"health_probe_create":          {"/body/parameters/uri"},
+		"health_probe_update":          {"/patch/parameters/uri"},
+		"group_delete":                 {},
+	} {
+		if got := m[name].SecretFields; !slices.Equal(got, want) {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+	if !slices.Contains(m["credential_create"].SecretFields, "/credential/awsvpc/ec2SecretKey") ||
+		!slices.Contains(m["credential_update"].SecretFields, "/credential/awsvpc/ec2SecretKey") {
+		t.Error("credential secrets missing")
+	}
+}
+
+// schemaAt returns the schema node path names in tool, "*" standing for the
+// items of an array or the additionalProperties of a map.
+func schemaAt(tool mcp.Tool, path string) (map[string]any, bool) {
+	segs := strings.Split(strings.TrimPrefix(path, "/"), "/")
+	node, ok := tool.InputSchema.Properties[segs[0]].(map[string]any)
+	for _, seg := range segs[1:] {
+		if !ok {
+			return nil, false
+		}
+		if seg == "*" {
+			if items, isMap := node["items"].(map[string]any); isMap {
+				node = items
+				continue
+			}
+			node, ok = node["additionalProperties"].(map[string]any)
+			continue
+		}
+		props, _ := node["properties"].(map[string]any)
+		node, ok = props[seg].(map[string]any)
+	}
+	return node, ok
+}
+
+func TestToolMeta_SecretFieldsResolveInSchema(t *testing.T) {
+	tools := allTools(t)
+	m, err := ToolMeta(tools)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := 0
+	for _, tl := range tools {
+		got := m[tl.Name].SecretFields
+		if !slices.IsSorted(got) || len(slices.Compact(slices.Clone(got))) != len(got) {
+			t.Errorf("%s: secretFields %q not sorted and distinct", tl.Name, got)
+		}
+		for _, p := range got {
+			listed++
+			if !strings.HasPrefix(p, "/") || strings.HasSuffix(p, "/") || strings.HasSuffix(p, "/*") {
+				t.Errorf("%s: malformed secret path %q", tl.Name, p)
+				continue
+			}
+			if _, ok := schemaAt(tl, p); !ok {
+				t.Errorf("%s: secret path %q is not in the input schema", tl.Name, p)
+			}
+		}
+	}
+	if listed == 0 {
+		t.Fatal("no secret path listed for any tool")
+	}
+}
+
+// secretRule is one secret field of a rule tree: its path below the
+// argument, and whether a create must take it (write-only or masked).
+type secretRule struct {
+	path  string
+	input bool
+}
+
+// secretRules lists the secret rules of rules below prefix: Secret,
+// WriteOnly, Masked or a URL key, arrays and maps adding "/*". It does not
+// descend below a secret rule, whose whole value is secret.
+func secretRules(rules []ak.FieldRule, urlKeys []string, prefix string) []secretRule {
+	var out []secretRule
+	for _, r := range rules {
+		p := prefix + "/" + r.Name
+		url := slices.ContainsFunc(urlKeys, func(k string) bool { return strings.EqualFold(k, r.Name) })
+		if r.Secret || r.WriteOnly || r.Masked || url {
+			out = append(out, secretRule{path: p, input: r.WriteOnly || r.Masked || url})
+			continue
+		}
+		for t := r.Type; t != nil; {
+			switch t.Kind() {
+			case reflect.Pointer:
+				t = t.Elem()
+				continue
+			case reflect.Slice, reflect.Array:
+				if t.Elem().Kind() != reflect.Uint8 {
+					p += "/*"
+					t = t.Elem()
+					continue
+				}
+			case reflect.Map:
+				p += "/*"
+				t = t.Elem()
+				continue
+			}
+			break
+		}
+		out = append(out, secretRules(r.Fields, urlKeys, p)...)
+	}
+	return out
+}
+
+// covered reports whether path or one of its ancestors is in list.
+func covered(list []string, path string) bool {
+	for p := path; p != ""; p = p[:max(strings.LastIndex(p, "/"), 0)] {
+		if slices.Contains(list, p) {
+			return true
+		}
+	}
+	return false
+}
+
+func TestToolMeta_EveryWriteOnlyOrMaskedRuleListed(t *testing.T) {
+	tools := allTools(t)
+	m, err := ToolMeta(tools)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]mcp.Tool{}
+	for _, tl := range tools {
+		byName[tl.Name] = tl
+	}
+	// check asserts that every secret rule a tool's arg takes is listed, and
+	// that a create body takes every write-only, masked and URL field.
+	check := func(tool, arg string, rules []secretRule, mustTake bool) {
+		tl, ok := byName[tool]
+		if !ok {
+			t.Errorf("%s: not registered", tool)
+			return
+		}
+		got := m[tool].SecretFields
+		for _, r := range rules {
+			p := arg + r.path
+			_, inSchema := schemaAt(tl, p)
+			if mustTake && r.input && !inSchema {
+				t.Errorf("%s: write-only or masked field %s is not in the schema", tool, p)
+			}
+			if inSchema && !covered(got, p) {
+				t.Errorf("%s: secret field %s not in secretFields %q", tool, p, got)
+			}
+		}
+	}
+	seen := 0
+	for _, f := range writeFamilies {
+		rules := secretRules(f.rules(), f.urlKeys, "")
+		seen += len(rules)
+		check(f.Name+"_create", "/body", rules, true)
+		for _, arg := range []string{"/patch", "/add", "/remove"} {
+			check(f.Name+"_update", arg, rules, false)
+		}
+	}
+	for _, k := range ak.CredentialKinds() {
+		kr, err := k.Rules()
+		if err != nil {
+			t.Fatalf("credential type %s: %v", k.Type, err)
+		}
+		rules := secretRules(kr, nil, "")
+		seen += len(rules)
+		check("credential_create", "/credential/"+k.Type, rules, true)
+		check("credential_update", "/credential/"+k.Type, rules, false)
+	}
+	if seen == 0 {
+		t.Fatal("no secret rule found in any family")
+	}
+}
+
+func TestSecretPaths_Branches(t *testing.T) {
+	obj := func(props map[string]any) map[string]any {
+		return map[string]any{"type": "object", "properties": props}
+	}
+	node := obj(map[string]any{
+		"token": map[string]any{"type": "string"},
+		"tags":  map[string]any{"type": "object", "additionalProperties": obj(map[string]any{"pin": map[string]any{"type": "string"}})},
+		"probe": obj(map[string]any{"URI": map[string]any{"type": "string"}}),
+	})
+	rules := []ak.FieldRule{
+		{Name: "token", Secret: true},
+		{Name: "tags", Fields: []ak.FieldRule{{Name: "pin", Masked: true}}},
+		{Name: "probe", Fields: []ak.FieldRule{{Name: "URI"}}},
+	}
+	got, err := secretPaths(node, rules, []string{"uri"}, "/body")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(got)
+	if want := []string{"/body/probe/URI", "/body/tags/*/pin", "/body/token"}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if _, err := secretPaths(obj(map[string]any{"stray": map[string]any{}}), rules, nil, "/body"); err == nil || !strings.Contains(err.Error(), "/body/stray") {
+		t.Errorf("err = %v", err)
+	}
+	if got := sortedPaths(nil); got == nil || len(got) != 0 {
+		t.Errorf("sortedPaths(nil) = %#v", got)
+	}
+}

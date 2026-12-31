@@ -52,7 +52,8 @@ const credentialRestPath = "/credentials/{type}/meta/{id}"
 
 // ToolMeta returns the metadata of every tool in tools (as tools/list returns
 // them), keyed by name. It fails, naming each, on a write tool it cannot
-// place and on a family whose effects contradict its provisioning.
+// place, on a family whose effects contradict its provisioning, and on an
+// argument field whose secrecy it cannot tell.
 func ToolMeta(tools []mcp.Tool) (map[string]Meta, error) {
 	byName := make(map[string]mcp.Tool, len(tools))
 	for _, t := range tools {
@@ -100,6 +101,11 @@ func ToolMeta(tools []mcp.Tool) (map[string]Meta, error) {
 				}
 				m.ObjectRef.TypeSegments = segs
 			}
+			secrets, err := credentialSecrets(t)
+			if err != nil {
+				errs = append(errs, fmt.Errorf("write tool %s: %w", t.Name, err))
+			}
+			m.SecretFields = secrets
 			out[t.Name] = m
 			continue
 		}
@@ -127,6 +133,11 @@ func ToolMeta(tools []mcp.Tool) (map[string]Meta, error) {
 		if m.ObjectRef != nil {
 			m.ObjectRef.RestPath = restPath(f.Descriptor)
 		}
+		secrets, err := familySecrets(t, f)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("write tool %s: %w", t.Name, err))
+		}
+		m.SecretFields = secrets
 		out[t.Name] = m
 	}
 	if err := errors.Join(errs...); err != nil {
