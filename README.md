@@ -163,6 +163,14 @@ mcp-alkira -mode stdio -allowWrite -writeFamilies segment,group,connector_aws_vp
 An unknown family name stops the server at start. Without the setting
 every family is served. Read tools are always served.
 
+**Tool metadata.** A program that embeds this module can call
+`registry.ToolMeta` on the `tools/list` result to get, for each tool,
+its family and verb, its effect (`staged`, `internal`, `live`, or
+`read` for read tools and `tenant_network_validate`), whether the create
+is billable, whether the call takes two steps, and for an update or
+delete the object it changes: the id argument, the read tool that shows
+the object and the REST path of that object.
+
 ## BUILD
 
 You will need Golang to build and you could easily build `mcp-alkira` by:
