@@ -9,6 +9,7 @@ import (
 // /ipsec-tunnel-profiles).
 var ConnectorIPsecTunnelProfile = handlers.WriteFamily[ak.IPsecTunnelProfileConfig]{
 	Name:       "connector_ipsec_tunnel_profile",
+	Effects:    handlers.AllInternal,
 	Noun:       "IPsec tunnel profile",
 	Descriptor: ak.IPsecTunnelProfileDescriptor(),
 	CreateNote: "ipSecConfiguration holds the ESP algorithms and ikeConfiguration the IKE algorithms; algorithm names are upper case as the backend lists them, for example AES256CBC, SHA256, MODP2048. " +

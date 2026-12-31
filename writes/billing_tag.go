@@ -9,6 +9,7 @@ import (
 // tenant-billing, not provisioned.
 var BillingTag = handlers.WriteFamily[ak.BillingTagConfig]{
 	Name:       "billing_tag",
+	Effects:    handlers.AllInternal,
 	Noun:       "billing tag",
 	Descriptor: ak.BillingTagDescriptor(),
 	CreateNote: "Billing tags belong to the tenant, not to a network, and need the tenant features BILLING-VIEW and BILLING-TAGS. The change applies at once; no provision is needed. A tenant at its billing tag limit is refused.",

@@ -15,6 +15,7 @@ import (
 // this family is staged.
 var PeeringGatewayAwsTgwAttachment = handlers.WriteFamily[ak.PeeringGatewayAwsTgwAttachmentConfig]{
 	Name:       "peering_gateway_aws_tgw_attachment",
+	Effects:    handlers.AllLive,
 	Noun:       "AWS TGW peering attachment",
 	Descriptor: ak.PeeringGatewayAwsTgwAttachmentDescriptor(),
 	Volatile:   []string{"state", "failureReason", "awsTgwPeeringAttachmentId"},

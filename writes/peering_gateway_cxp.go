@@ -14,6 +14,7 @@ import (
 // once: no provision stages them.
 var PeeringGatewayCxp = handlers.WriteFamily[ak.PeeringGatewayCxpConfig]{
 	Name:       "peering_gateway_cxp",
+	Effects:    handlers.Effects{Create: handlers.EffectLive, Update: handlers.EffectInternal, Delete: handlers.EffectLive},
 	Noun:       "CXP peering gateway",
 	Descriptor: ak.PeeringGatewayCxpDescriptor(),
 	InUseRead:  peeringGatewayCxpUsers,
@@ -69,6 +70,7 @@ func peeringGatewayCxpUsers(ctx context.Context, client *ak.AlkiraClient, id str
 // are saved and deleted at once; no provision applies.
 var PeeringGatewayCxpAttachment = handlers.WriteFamily[ak.PeeringGatewayCxpAttachmentConfig]{
 	Name:       "peering_gateway_cxp_attachment",
+	Effects:    handlers.AllInternal,
 	Noun:       "CXP peering gateway attachment",
 	Descriptor: ak.PeeringGatewayCxpAttachmentDescriptor(),
 	InUseRead:  peeringGatewayCxpAttachmentUsers,

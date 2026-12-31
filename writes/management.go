@@ -13,6 +13,7 @@ import (
 // UserGroup is the user group write family (user-manager /user-groups).
 var UserGroup = handlers.WriteFamily[ak.UserGroupConfig]{
 	Name:       "user_group",
+	Effects:    handlers.AllInternal,
 	Noun:       "user group",
 	Descriptor: ak.UserGroupDescriptor(),
 	UUIDID:     true,
@@ -39,6 +40,7 @@ func userGroupInUse(raw []byte) string {
 // (user-manager /zero-trust-access-constraints).
 var ZtaConstraint = handlers.WriteFamily[ak.ZtaConstraintConfig]{
 	Name:       "zta_constraint",
+	Effects:    handlers.AllInternal,
 	Noun:       "zero trust access constraint",
 	Descriptor: ak.ZtaConstraintDescriptor(),
 	UUIDID:     true,
@@ -51,6 +53,7 @@ var ZtaConstraint = handlers.WriteFamily[ak.ZtaConstraintConfig]{
 // IPReservation is the IP reservation write family (TPS /ip-reservations).
 var IPReservation = handlers.WriteFamily[ak.IPReservationConfig]{
 	Name:       "ip_reservation",
+	Effects:    handlers.AllInternal,
 	Noun:       "IP reservation",
 	Descriptor: ak.IPReservationDescriptor(),
 	UUIDID:     true,
@@ -113,6 +116,7 @@ var FlowCollector = handlers.WriteFamily[ak.FlowCollectorConfig]{
 // HealthProbe is the health probe write family (TPS /probes).
 var HealthProbe = handlers.WriteFamily[ak.HealthProbeConfig]{
 	Name:       "health_probe",
+	Effects:    handlers.AllInternal,
 	Noun:       "health probe",
 	Descriptor: ak.HealthProbeDescriptor(),
 	UUIDID:     true,
@@ -138,6 +142,7 @@ var InterCxpRoutePolicy = handlers.WriteFamily[ak.InterCxpRoutePolicyConfig]{
 // /azure-virtual-network-managers).
 var AzureVnm = handlers.WriteFamily[ak.AzureVnmConfig]{
 	Name:          "azure_vnm",
+	Effects:       handlers.AllLive,
 	Noun:          "Azure virtual network manager",
 	Descriptor:    ak.AzureVnmDescriptor(),
 	AtOnce:        handlers.LiveWrite("Azure"),

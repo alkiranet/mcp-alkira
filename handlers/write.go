@@ -47,6 +47,9 @@ type WriteFamily[T any] struct {
 	// provision applies to: InternalWrite or LiveWrite. verb is create, update
 	// or delete; stored is the object before the write, nil on a create.
 	AtOnce func(verb string, stored []byte) string
+	// Effects declares when each verb takes effect. Set it only on a family
+	// no provision applies to; a provisioned family is staged.
+	Effects Effects
 	// Volatile lists top-level GET fields that change without a user edit; the
 	// delete state hash leaves them out.
 	Volatile []string

@@ -17,6 +17,7 @@ import (
 // client-go sends its POST once.
 var LumenIntelligentGateway = handlers.WriteFamily[ak.LumenIntelligentGatewayConfig]{
 	Name:       "lumen_intelligent_gateway",
+	Effects:    handlers.AllLive,
 	Noun:       "Lumen Intelligent Gateway",
 	Descriptor: ak.LumenIntelligentGatewayDescriptor(),
 	// The backend poller moves state and sets nativeId after a create.

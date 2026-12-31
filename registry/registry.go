@@ -337,14 +337,28 @@ type writeFamily struct {
 	Name       string
 	Descriptor ak.Descriptor
 	rules      func() []ak.FieldRule
-	register   func(srv *server.MCPServer, get handlers.ClientProvider, p *handlers.WritePipeline)
+	effects    handlers.Effects
+	// billable is set when the create places a billable order at once.
+	billable                     bool
+	createConfirm, updateConfirm bool
+	urlKeys                      []string
+	// atOnce is nil when the family has no AtOnce.
+	atOnce   func(verb string) string
+	register func(srv *server.MCPServer, get handlers.ClientProvider, p *handlers.WritePipeline)
 }
 
 // family wraps f for writeFamilies.
 func family[T any](f handlers.WriteFamily[T]) writeFamily {
-	return writeFamily{Name: f.Name, Descriptor: f.Descriptor, rules: f.Rules, register: func(srv *server.MCPServer, get handlers.ClientProvider, p *handlers.WritePipeline) {
-		writes.RegisterType(srv, get, p, f)
-	}}
+	var atOnce func(verb string) string
+	if f.AtOnce != nil {
+		atOnce = func(verb string) string { return f.AtOnce(verb, nil) }
+	}
+	return writeFamily{Name: f.Name, Descriptor: f.Descriptor, rules: f.Rules,
+		effects: f.Effects, billable: f.CreateDestructive,
+		createConfirm: f.CreateConfirm != nil, updateConfirm: f.UpdateConfirm != nil,
+		urlKeys: f.URLKeys, atOnce: atOnce, register: func(srv *server.MCPServer, get handlers.ClientProvider, p *handlers.WritePipeline) {
+			writes.RegisterType(srv, get, p, f)
+		}}
 }
 
 // writeFamilies lists the families RegisterWrite serves. Families registered

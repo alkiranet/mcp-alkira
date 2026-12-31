@@ -12,6 +12,7 @@ import (
 // /aws-tgws). TPS acts on AWS at once: no write of this family is staged.
 var PeeringGatewayAwsTgw = handlers.WriteFamily[ak.PeeringGatewayAwsTgwConfig]{
 	Name:       "peering_gateway_aws_tgw",
+	Effects:    handlers.AllLive,
 	Noun:       "AWS TGW peering gateway",
 	Descriptor: ak.PeeringGatewayAwsTgwDescriptor(),
 	Volatile:   []string{"state", "failureReason", "awsTgwId", "providerTransitGatewayId", "awsAccountId"},

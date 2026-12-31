@@ -9,6 +9,7 @@ import (
 // /zero-trust-access-profiles): tenant level, UUID ids, deployed on save.
 var ZtaProfile = handlers.WriteFamily[ak.ZtaProfileConfig]{
 	Name:       "zta_profile",
+	Effects:    handlers.AllInternal,
 	Noun:       "zero trust access profile",
 	Descriptor: ak.ZtaProfileDescriptor(),
 	UUIDID:     true,
